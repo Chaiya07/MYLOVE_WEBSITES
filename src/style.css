@@ -23,13 +23,11 @@
 
   --hairline: color-mix(in srgb, var(--ink) 10%, transparent);
   --bar: color-mix(in srgb, var(--ink) 30%, var(--bg)); /* แถบของข้อความที่ถูกลบ ใช้ซ้ำทั้งเว็บ */
+  --viewer-backdrop: color-mix(in srgb, var(--bg) 88%, transparent);
 
   --radius-control: 8px;
   --radius-surface: 16px;
   --ease: cubic-bezier(0.2, 0, 0, 1);
-
-  --photo-blur: 8px;
-  --photo-saturation: 0.58;
 
   --font: "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
@@ -96,7 +94,7 @@ button {
 @media (hover: hover) {
   .cta:hover { background: color-mix(in srgb, var(--ink) 88%, var(--bg)); }
 }
-.cta:focus-visible, .door:focus-visible, .choice:focus-visible, .mute:focus-visible, .redacted:focus-visible {
+.cta:focus-visible, .door:focus-visible, .choice:focus-visible, .mute:focus-visible, .redacted:focus-visible, .memory-photo-trigger:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -132,6 +130,8 @@ button {
   overflow-x: clip;
 }
 .hall-content {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
@@ -232,12 +232,95 @@ button {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
-.memory-file img {
+.memory-photo-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-surface) - 8px);
+  text-align: left;
+}
+.memory-image {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--radius-surface) - 8px);
+  background: var(--surface-2);
+}
+.memory-image img {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: calc(var(--radius-surface) - 8px);
-  filter: blur(var(--photo-blur)) saturate(var(--photo-saturation));
+}
+.memory-image-blurred {
+  filter: blur(8px) saturate(0.58);
+  transition: opacity 520ms var(--ease);
+}
+.memory-image-sharp {
+  position: absolute;
+  inset: 0;
+  height: 100% !important;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 520ms var(--ease);
+}
+.memory-image.is-revealed .memory-image-blurred { opacity: 0; }
+.memory-image.is-revealed .memory-image-sharp { opacity: 1; }
+
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  width: min(100vw, 560px);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding:
+    calc(12px + env(safe-area-inset-top, 0px))
+    calc(12px + env(safe-area-inset-right, 0px))
+    calc(12px + env(safe-area-inset-bottom, 0px))
+    calc(12px + env(safe-area-inset-left, 0px));
+  overflow: hidden;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+.photo-viewer::backdrop { background: var(--viewer-backdrop); }
+.photo-viewer-panel {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  opacity: 0;
+  transform: scale(0.98);
+  transition: opacity 260ms var(--ease), transform 260ms var(--ease);
+}
+.photo-viewer.is-visible .photo-viewer-panel {
+  opacity: 1;
+  transform: scale(1);
+}
+.photo-viewer-close {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+.photo-viewer-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  object-fit: contain;
+  border-radius: var(--radius-surface);
 }
 
 .mute {
@@ -438,7 +521,7 @@ button {
 @media (hover: hover) {
   .finale-return:hover { background: transparent; color: var(--ink); }
 }
-.finale-snow {
+.corridor-snow, .finale-snow {
   position: fixed;
   z-index: 0;
   inset: 0;
@@ -473,6 +556,13 @@ button {
     animation-delay: 0ms;
   }
   .memory-file::after { transition: none; }
+  .memory-image-blurred,
+  .memory-image-sharp { transition-duration: 160ms; }
+  .photo-viewer-panel {
+    transform: none;
+    transition: opacity 160ms var(--ease);
+  }
+  .photo-viewer-close { transition: none; }
   .finale-photo-stage {
     transform: none;
     transition: opacity 160ms var(--ease);

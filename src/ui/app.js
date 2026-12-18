@@ -16,6 +16,7 @@ const root = document.getElementById('app');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isDev = import.meta.env.DEV && new URLSearchParams(location.search).has('dev');
 let screenCleanup = null;
+let recentlyCompletedDoorId = null;
 
 // ---------- ตัวช่วย ----------
 
@@ -35,19 +36,9 @@ function h(tag, attrs = {}, ...children) {
 
 function applyWarmth() {
   const warmth = state.warmth();
-  // รูปค่อยๆ ชัดขึ้นเป็นขั้นๆ ตามประตูที่เปิด (ค่าคงที่ ไม่ animate blur)
-  const photoState = warmth < 0.01
-    ? { blur: 8, saturation: 0.58 }
-    : warmth < 0.5
-      ? { blur: 5, saturation: 0.72 }
-      : warmth < 1
-        ? { blur: 2, saturation: 0.88 }
-        : { blur: 0, saturation: 1 };
   const percent = `${Math.round(warmth * 100)}%`;
   root.style.setProperty('--w', warmth.toFixed(2));
   root.style.setProperty('--p', percent);
-  root.style.setProperty('--photo-blur', `${photoState.blur}px`);
-  root.style.setProperty('--photo-saturation', photoState.saturation);
   document.documentElement.style.setProperty('--p', percent);
 }
 
@@ -158,8 +149,52 @@ function boot() {
 
 // ---------- ฉาก 1: ทางเดินประตู ----------
 
-function corridorPhoto(photo, index) {
+function corridorPhoto(photo, index, door, openPhoto, animateReveal) {
   const fileLabel = `unknown_${String(index + 1).padStart(2, '0')}.jpg`;
+  const opened = state.isOpened(door.id);
+  const src = `${import.meta.env.BASE_URL}${photo.file}`;
+  const image = h(
+    'div',
+    { class: `memory-image${opened && !animateReveal ? ' is-revealed' : ''}` },
+    h('img', {
+      class: 'memory-image-blurred',
+      src,
+      alt: opened ? '' : photo.alt,
+      'aria-hidden': opened ? 'true' : 'false',
+      width: photo.width,
+      height: photo.height,
+      loading: 'lazy',
+      decoding: 'async',
+    }),
+    h('img', {
+      class: 'memory-image-sharp',
+      src,
+      alt: '',
+      'aria-hidden': 'true',
+      width: photo.width,
+      height: photo.height,
+      loading: 'lazy',
+      decoding: 'async',
+    }),
+  );
+  if (opened && animateReveal) {
+    requestAnimationFrame(() => {
+      if (image.isConnected) image.classList.add('is-revealed');
+    });
+  }
+  const imageContent = opened
+    ? h(
+      'button',
+      {
+        class: 'memory-photo-trigger',
+        type: 'button',
+        'aria-label': `เปิดภาพเต็ม: ${photo.alt}`,
+        onclick: (event) => openPhoto(event.currentTarget, photo, src),
+      },
+      image,
+    )
+    : image;
+
   return h(
     'li',
     { class: `memory-entry memory-entry-${index + 1}` },
@@ -167,14 +202,7 @@ function corridorPhoto(photo, index) {
       'figure',
       { class: 'memory-file' },
       h('figcaption', { class: 'memory-file-name' }, fileLabel),
-      h('img', {
-        src: `${import.meta.env.BASE_URL}${photo.file}`,
-        alt: photo.alt,
-        width: photo.width,
-        height: photo.height,
-        loading: 'lazy',
-        decoding: 'async',
-      }),
+      imageContent,
     ),
   );
 }
@@ -237,6 +265,14 @@ function setupCorridorMotion(screen, restorePosition) {
   const doorEntries = [...screen.querySelectorAll('.door-entry')];
   const memoryEntries = [...screen.querySelectorAll('.memory-entry')];
   const memoryFiles = memoryEntries.map((entry) => entry.querySelector('.memory-file'));
+  const clearTiltTimers = [];
+  const tiltStates = [];
+  let snowCleanup = () => {};
+  if (!state.allDone()) {
+    const snowCanvas = h('canvas', { class: 'corridor-snow', 'aria-hidden': 'true' });
+    screen.prepend(snowCanvas);
+    snowCleanup = createSnow(snowCanvas, { count: 14, edgesOnly: true });
+  }
 
   // ประตู: ค่อยๆ ปรากฏพร้อมยกขึ้นเล็กน้อย (ท่าเดียวกันทุกบาน)
   doorEntries.forEach((entry) => {
@@ -275,11 +311,48 @@ function setupCorridorMotion(screen, restorePosition) {
         scrollTrigger: { trigger: entry, start: 'top bottom', end: 'bottom top', scrub: true },
       },
     );
+    const card = memoryFiles[index];
+    gsap.set(card, { transformPerspective: 900 });
+    const tiltState = { x: 0, roll: 0 };
+    tiltStates.push(tiltState);
+    const setRotationX = gsap.quickSetter(card, 'rotationX');
+    const setRotation = gsap.quickSetter(card, 'rotation');
+    const renderTilt = () => {
+      setRotationX(tiltState.x);
+      setRotation(tiltState.roll);
+    };
+    const tilt = gsap.quickTo(tiltState, 'x', {
+      duration: 0.3,
+      ease: 'power2.out',
+      onUpdate: renderTilt,
+    });
+    const roll = gsap.quickTo(tiltState, 'roll', {
+      duration: 0.34,
+      ease: 'power2.out',
+      onUpdate: renderTilt,
+    });
+    let settleTimer = 0;
+    const scheduleSettle = () => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        tilt(0);
+        roll(0);
+      }, 120);
+    };
+    clearTiltTimers.push(() => window.clearTimeout(settleTimer));
     ScrollTrigger.create({
       trigger: entry,
       start: 'top 70%',
       end: 'bottom 30%',
       onToggle: ({ isActive }) => entry.classList.toggle('is-focused', isActive),
+      onUpdate: (trigger) => {
+        const velocity = trigger.getVelocity();
+        tilt(gsap.utils.clamp(-2, 2, -velocity * 0.0025));
+        roll(gsap.utils.clamp(-0.65, 0.65, velocity * 0.00035));
+        scheduleSettle();
+      },
+      onLeave: scheduleSettle,
+      onLeaveBack: scheduleSettle,
     });
   });
 
@@ -293,8 +366,10 @@ function setupCorridorMotion(screen, restorePosition) {
 
   return () => {
     cancelAnimationFrame(resumeFrame);
+    snowCleanup();
     ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
-    gsap.killTweensOf([...doorEntries, ...memoryEntries, ...memoryFiles]);
+    gsap.killTweensOf([...doorEntries, ...memoryEntries, ...memoryFiles, ...tiltStates]);
+    clearTiltTimers.forEach((clearTimer) => clearTimer());
     gsap.ticker.remove(raf);
     lenis.off('scroll', ScrollTrigger.update);
     lenis.destroy();
@@ -303,12 +378,56 @@ function setupCorridorMotion(screen, restorePosition) {
 }
 
 function hall(restorePosition = false) {
+  const fullPhoto = h('img', { class: 'photo-viewer-image', alt: '', decoding: 'async' });
+  let lastPhotoTrigger = null;
+  const photoPanel = h(
+    'div',
+    { class: 'photo-viewer-panel' },
+    h('button', { class: 'photo-viewer-close', type: 'button', onclick: () => photoDialog.close() }, 'ปิด'),
+    fullPhoto,
+  );
+  const photoDialog = h(
+    'dialog',
+    { class: 'photo-viewer', 'aria-label': 'ภาพความทรงจำ' },
+    photoPanel,
+  );
+  const openPhoto = (trigger, photo, src) => {
+    lastPhotoTrigger = trigger;
+    fullPhoto.src = src;
+    fullPhoto.alt = photo.alt;
+    photoDialog.showModal();
+    requestAnimationFrame(() => {
+      if (photoDialog.open) photoDialog.classList.add('is-visible');
+    });
+  };
+  photoDialog.addEventListener('click', (event) => {
+    if (event.target === photoDialog || event.target === photoPanel) photoDialog.close();
+  });
+  photoDialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      photoDialog.close();
+    }
+  });
+  photoDialog.addEventListener('close', () => {
+    photoDialog.classList.remove('is-visible');
+    fullPhoto.removeAttribute('src');
+    fullPhoto.alt = '';
+    if (lastPhotoTrigger?.isConnected) lastPhotoTrigger.focus({ preventScroll: true });
+    lastPhotoTrigger = null;
+  });
+
   const route = h('ol', { class: 'hall-route' });
   doors.forEach((door, index) => {
     route.append(corridorDoor(door, index));
     const photo = story.photos && story.photos[index];
-    if (photo) route.append(corridorPhoto(photo, index));
+    if (photo) {
+      route.append(
+        corridorPhoto(photo, index, door, openPhoto, door.id === recentlyCompletedDoorId),
+      );
+    }
   });
+  recentlyCompletedDoorId = null;
 
   const screen = h(
     'main',
@@ -322,6 +441,7 @@ function hall(restorePosition = false) {
       state.allDone() ? h('button', { class: 'cta finale-link', onclick: finaleScreen }, 'บานสุดท้าย') : null,
       muteButton(),
     ),
+    photoDialog,
   );
   show(screen);
   const shouldRestore = restorePosition || state.opened.length > 0;
@@ -467,6 +587,7 @@ function chat(doorId) {
       tapHint.hidden = true;
       screen.removeEventListener('click', onTap);
       const first = state.complete(doorId);
+      if (first) recentlyCompletedDoorId = doorId;
       applyWarmth(); // ห้องอุ่นขึ้นหลังผ่านประตู
       screen.append(h('button', { class: 'cta', onclick: () => hall(true) }, first ? 'กลับสู่ทางเดิน' : 'กลับ'));
     }
@@ -480,10 +601,10 @@ function chat(doorId) {
   advance(); // แสดงข้อความแรกทันที
 }
 
-function createFinaleSnow(canvas) {
+function createSnow(canvas, { count = 48, edgesOnly = false } = {}) {
   const context = canvas.getContext('2d', { alpha: true });
   if (!context) {
-    console.error('Unable to create the finale snow canvas context.');
+    console.error('Unable to create the snow canvas context.');
     return () => {};
   }
 
@@ -492,8 +613,16 @@ function createFinaleSnow(canvas) {
   let frame = 0;
   let lastFrame = 0;
   let active = false;
-  const flakes = Array.from({ length: 48 }, () => ({
-    x: Math.random() * window.innerWidth,
+  const randomX = () => {
+    const currentWidth = width || window.innerWidth;
+    if (!edgesOnly) return Math.random() * currentWidth;
+    const edgeWidth = Math.min(22, currentWidth * 0.06);
+    return Math.random() < 0.5
+      ? Math.random() * edgeWidth
+      : currentWidth - Math.random() * edgeWidth;
+  };
+  const flakes = Array.from({ length: count }, () => ({
+    x: randomX(),
     y: Math.random() * window.innerHeight,
     size: 1 + Math.random() * 2,
     speed: 4 + Math.random() * 4,
@@ -519,7 +648,7 @@ function createFinaleSnow(canvas) {
       flake.y += flake.speed * delta;
       if (flake.y > height) {
         flake.y = -flake.size;
-        flake.x = Math.random() * width;
+        flake.x = randomX();
       }
       context.fillRect(flake.x, flake.y, flake.size, flake.size);
     }
@@ -553,6 +682,7 @@ function createFinaleSnow(canvas) {
     frame = 0;
     window.removeEventListener('resize', resize);
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    canvas.remove();
   };
 }
 
@@ -564,8 +694,6 @@ function finaleScreen() {
   show(screen);
   root.style.setProperty('--w', '1');
   root.style.setProperty('--p', '100%');
-  root.style.setProperty('--photo-blur', '0px');
-  root.style.setProperty('--photo-saturation', '1');
   document.documentElement.style.setProperty('--p', '100%');
 
   let disposed = false;
@@ -699,7 +827,7 @@ function finaleScreen() {
       if (!reduceMotion) {
         const canvas = h('canvas', { class: 'finale-snow', 'aria-hidden': 'true' });
         screen.prepend(canvas);
-        snowCleanup = createFinaleSnow(canvas);
+        snowCleanup = createSnow(canvas);
       }
       later(() => {
         figure.classList.add('name-revealed');
