@@ -1,0 +1,24 @@
+:root {
+  --dev-surface: #000;
+  --dev-outline: #555;
+}
+
+.dev {
+  position: fixed;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 16px);
+  gap: 8px;
+  opacity: 0.85;
+}
+
+.dev button {
+  min-height: 44px;
+  padding: 4px 8px;
+  background: var(--dev-surface);
+  border: 1px solid var(--dev-outline);
+  border-radius: 4px;
+  font-size: 0.75rem;
+}

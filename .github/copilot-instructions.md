@@ -8,8 +8,10 @@
 - ข้อความภาษาไทยต้องเป็น HTML จริง ห้ามฝังในรูปภาพหรือ canvas เป็นเนื้อหาหลัก
 
 ## กฎภาพและการเคลื่อนไหว
-- เคลื่อนไหวด้วย `transform` และ `opacity` เท่านั้น ห้าม animate width, height, top, left
-  ห้าม `transition: all`
+- ห้าม animate หรือ transition คุณสมบัติที่ทำให้เลย์เอาต์ขยับ (width, height, top, left, margin, padding) และห้ามใช้ transition: all
+  อนิเมชันที่ขับด้วย scroll ใช้ transform และ opacity เท่านั้น
+  อนุญาต transition ของ background-color, color, border-color ที่ระบุชื่อ property ชัดเจน ระยะสั้น (ไม่เกิน 600ms) และใช้ easing เดียวกันทั้งเว็บ
+  การเปลี่ยนสีทั้งหน้าตามความอุ่น (--p) เป็นกลไกเล่าเรื่อง ให้คงไว้
 - ใช้ `clip-path` สำหรับเอฟเฟกต์ wipe
 - ห้ามใช้: ลูกศรหรือไอคอน "scroll", ตัวนับ 01/06, gradient text,
   neon glow แบบเงาไม่มี offset, ขีดกลางยาว (em dash) ในข้อความที่ผู้ชมเห็น

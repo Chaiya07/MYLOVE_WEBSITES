@@ -13,6 +13,11 @@
     "title": "[ตัวอย่าง] ทางเดิน",
     "hint": "[ตัวอย่าง] ประตูที่ยังล็อกอยู่"
   },
+  "controls": {
+    "muteLabel": "เปิดหรือปิดเสียง",
+    "soundOn": "เสียง: เปิด",
+    "soundOff": "เสียง: ปิด"
+  },
   "photos": [
     { "file": "photos/photo-1.jpg", "alt": "ไฟล์ภาพที่กู้คืนได้", "width": 1200, "height": 675 },
     { "file": "photos/photo-2.jpg", "alt": "ไฟล์ภาพที่กู้คืนได้", "width": 720, "height": 542 },
