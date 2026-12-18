@@ -6,6 +6,7 @@
 :root {
   --p: 0%;
   --w: 0;
+  --blackout: #000;
 
   /* พื้นผิว: กลางคืน -> เย็น */
   --bg: color-mix(in srgb, #0c0e13, #1d1612 var(--p));
@@ -46,6 +47,12 @@ html, body {
   line-height: 1.6;
   transition: background-color 600ms var(--ease), color 600ms var(--ease);
   -webkit-tap-highlight-color: transparent;
+}
+body { animation: room-awake 720ms var(--ease); }
+
+@keyframes room-awake {
+  from { background-color: var(--blackout); }
+  to { background-color: var(--bg); }
 }
 
 #app {
@@ -97,8 +104,22 @@ button {
 /* ฉากบูต: ข้อความอยู่กลางห้องมืด ไม่มีเอฟเฟกต์ */
 .boot { justify-content: center; }
 .boot-lines { color: var(--ink-soft); }
+.boot .type-line { animation: soft-rise-in 260ms var(--ease) both; }
 .type-line { min-height: 1.6em; margin: 0 0 8px; }
-.boot .cta { margin-top: 24px; }
+.boot .cta {
+  margin-top: 24px;
+  animation: soft-rise-in 360ms var(--ease) both;
+}
+
+@keyframes soft-rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes soft-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 /* ทางเดิน */
 .hall-scroll {
@@ -119,8 +140,16 @@ button {
   flex-direction: column;
   gap: 16px;
 }
-.hall-content h1 { margin: 8px 0 0; font-size: 1.5rem; font-weight: 500; }
-.hall-hint { margin: 0; }
+.hall-content h1 {
+  margin: 8px 0 0;
+  font-size: 1.5rem;
+  font-weight: 500;
+  animation: soft-rise-in 420ms var(--ease) both;
+}
+.hall-hint {
+  margin: 0;
+  animation: soft-rise-in 420ms var(--ease) 80ms both;
+}
 .hall-route {
   display: grid;
   gap: clamp(32px, 8dvh, 64px);
@@ -176,6 +205,7 @@ button {
 
 /* ไฟล์ความทรงจำ */
 .memory-file {
+  position: relative;
   width: min(84%, 392px);
   margin: 0 4% 0 auto;
   padding: 8px;
@@ -183,6 +213,17 @@ button {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-surface);
 }
+.memory-file::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-surface);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms var(--ease);
+}
+.memory-entry.is-focused .memory-file::after { opacity: 0.48; }
 .memory-entry-2 .memory-file { margin-right: auto; margin-left: 4%; }
 .memory-file-name {
   margin: 0 0 8px;
@@ -230,8 +271,17 @@ button {
   border-radius: var(--radius-surface);
   overflow-wrap: anywhere;
 }
-.msg.from-him { align-self: flex-start; border-bottom-left-radius: 4px; }
-.msg.from-her { align-self: flex-end; background: var(--surface-2); border-bottom-right-radius: 4px; }
+.msg.from-him {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  animation: message-from-left 280ms var(--ease) both;
+}
+.msg.from-her {
+  align-self: flex-end;
+  background: var(--surface-2);
+  border-bottom-right-radius: 4px;
+  animation: message-from-right 280ms var(--ease) both;
+}
 .msg.from-system {
   align-self: center;
   max-width: 100%;
@@ -239,6 +289,15 @@ button {
   color: var(--ink-muted);
   font-size: 0.875rem;
   text-align: center;
+  animation: soft-fade-in 240ms var(--ease) both;
+}
+@keyframes message-from-left {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes message-from-right {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 .choices { display: grid; gap: 8px; }
 .choice {
@@ -249,7 +308,10 @@ button {
   border: 1px solid var(--ink-muted);
   border-radius: var(--radius-control);
   transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+  animation: soft-rise-in 260ms var(--ease) both;
 }
+.choices .choice:nth-child(2) { animation-delay: 60ms; }
+.choices .choice:nth-child(3) { animation-delay: 120ms; }
 @media (hover: hover) {
   .choice:hover { border-color: var(--accent); background: var(--surface); }
 }
@@ -319,9 +381,14 @@ button {
   flex-direction: column;
   align-items: center;
   opacity: 0;
-  transition: opacity 600ms var(--ease);
+  transform: translateY(8px) scale(0.99);
+  transition: opacity 600ms var(--ease), transform 600ms var(--ease);
+  will-change: opacity, transform;
 }
-.finale-photo-stage.is-visible { opacity: 1; }
+.finale-photo-stage.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
 .finale-photo {
   display: block;
   width: auto;
@@ -349,7 +416,10 @@ button {
 .finale-photo-stage.name-revealed .unknown { opacity: 0; }
 .finale-photo-stage.name-revealed .revealed { opacity: 1; }
 .letter { width: 100%; max-width: 30rem; overflow-wrap: anywhere; }
-.letter .type-line { margin: 0 0 16px; }
+.letter .type-line {
+  margin: 0 0 16px;
+  animation: soft-rise-in 240ms var(--ease) both;
+}
 .finale-return {
   align-self: stretch;
   margin-top: 4px;
@@ -358,9 +428,13 @@ button {
   color: var(--ink-soft);
   font-weight: 400;
   opacity: 0;
-  transition: opacity 600ms var(--ease), transform 160ms var(--ease);
+  transform: translateY(4px);
+  transition: opacity 600ms var(--ease), transform 600ms var(--ease);
 }
-.finale-return.is-visible { opacity: 1; }
+.finale-return.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
 @media (hover: hover) {
   .finale-return:hover { background: transparent; color: var(--ink); }
 }
@@ -385,8 +459,29 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body { animation: none; }
   html, body, .cta, .door, .mute, .choice { transition: none; }
-  .finale-photo-stage, .finale-photo-caption > span, .finale-return { transition-duration: 160ms; }
-  .finale-return { transition: opacity 160ms var(--ease); }
+  .boot .type-line,
+  .boot .cta,
+  .hall-content h1,
+  .hall-hint,
+  .msg,
+  .choice,
+  .letter .type-line {
+    animation-name: soft-fade-in;
+    animation-duration: 160ms;
+    animation-delay: 0ms;
+  }
+  .memory-file::after { transition: none; }
+  .finale-photo-stage {
+    transform: none;
+    transition: opacity 160ms var(--ease);
+    will-change: auto;
+  }
+  .finale-photo-caption > span { transition-duration: 160ms; }
+  .finale-return {
+    transform: none;
+    transition: opacity 160ms var(--ease);
+  }
   .recovery-pixel { display: none; animation: none; }
 }

@@ -257,23 +257,30 @@ function setupCorridorMotion(screen, restorePosition) {
   memoryEntries.forEach((entry, index) => {
     gsap.fromTo(
       entry,
-      { opacity: 0 },
+      { y: 8, opacity: 0 },
       {
+        y: 0,
         opacity: 1,
-        duration: 0.72,
+        duration: 0.64,
         ease: 'power2.out',
         scrollTrigger: { trigger: entry, start: 'top 88%', once: true },
       },
     );
     gsap.fromTo(
       memoryFiles[index],
-      { yPercent: 8 },
+      { yPercent: 5 },
       {
-        yPercent: -8,
+        yPercent: -5,
         ease: 'none',
         scrollTrigger: { trigger: entry, start: 'top bottom', end: 'bottom top', scrub: true },
       },
     );
+    ScrollTrigger.create({
+      trigger: entry,
+      start: 'top 70%',
+      end: 'bottom 30%',
+      onToggle: ({ isActive }) => entry.classList.toggle('is-focused', isActive),
+    });
   });
 
   let resumeFrame = 0;
