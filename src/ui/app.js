@@ -123,6 +123,12 @@ function stopAtmosphere(atmosphere) {
   }
 }
 
+function atmosphereLimit(mobileMax, desktopFloor = 44) {
+  if (!wideQuery.matches) return mobileMax;
+  const byArea = Math.ceil((window.innerWidth * window.innerHeight) / 24000);
+  return Math.min(80, Math.max(desktopFloor, byArea));
+}
+
 function formatProgress(label, value) {
   return label ? `${label}: ${value}%` : `${value}%`;
 }
@@ -558,7 +564,7 @@ function setupCorridorMotion(screen, restorePosition) {
   if (!state.allDone()) {
     const snowCanvas = createOptionalCanvas('corridor-snow');
     const atmosphere = startAtmosphere(snowCanvas, 'snow', {
-      max: wideQuery.matches ? 22 : 14,
+      max: atmosphereLimit(14, 22),
       edgesOnly: true,
     });
     if (snowCanvas && atmosphere) {
@@ -987,7 +993,7 @@ function chat(doorId) {
   );
   show(screen);
   const atmosphere = ambientCanvas
-    ? startAtmosphere(ambientCanvas, door.scene.ambient, { max: wideQuery.matches ? 44 : 28 })
+    ? startAtmosphere(ambientCanvas, door.scene.ambient, { max: atmosphereLimit(28) })
     : null;
 
   let typingTimer = 0;
@@ -1270,7 +1276,7 @@ function finaleScreen() {
       requestFrame(() => figure.classList.add('is-visible'));
       if (!reduceMotion) {
         const canvas = createOptionalCanvas('finale-snow');
-        const atmosphere = startAtmosphere(canvas, 'snow', { max: wideQuery.matches ? 80 : 48 });
+        const atmosphere = startAtmosphere(canvas, 'snow', { max: atmosphereLimit(48) });
         if (canvas && atmosphere) {
           screen.prepend(canvas);
           snowAtmosphere = atmosphere;
@@ -1468,8 +1474,12 @@ function secretRoomScreen() {
     if (!context || !offContext) showStaticName();
 
     buildTargets = () => {
-      const width = Math.min(window.innerWidth - 40, 560);
-      const height = Math.min(220, Math.max(160, window.innerHeight * 0.24));
+      const width = wideQuery.matches
+        ? Math.min(window.innerWidth * 0.92, 2200)
+        : Math.min(window.innerWidth - 40, 560);
+      const height = wideQuery.matches
+        ? Math.min(360, Math.max(220, window.innerHeight * 0.34))
+        : Math.min(220, Math.max(160, window.innerHeight * 0.24));
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       letterCanvas.width = Math.round(width * ratio);
       letterCanvas.height = Math.round(height * ratio);
@@ -1479,7 +1489,9 @@ function secretRoomScreen() {
 
       offscreen.width = Math.ceil(width);
       offscreen.height = Math.ceil(height);
-      let fontSize = 96;
+      let fontSize = wideQuery.matches
+        ? Math.min(220, Math.max(100, window.innerWidth * 0.09))
+        : 96;
       offContext.clearRect(0, 0, width, height);
       offContext.textAlign = 'center';
       offContext.textBaseline = 'middle';

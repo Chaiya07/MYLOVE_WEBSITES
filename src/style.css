@@ -929,77 +929,123 @@ button {
 
 /* จอกว้าง (PC): จัดองค์ประกอบใหม่ ไม่ใช่แค่ขยาย */
 @media (min-width: 900px) {
-  html, body { font-size: 18px; }
-  .screen { max-width: 720px; padding-top: 48px; }
+  html, body { font-size: clamp(18px, calc(15.8px + 0.243vw), 22px); }
+  .screen {
+    width: 100%;
+    max-width: none;
+    padding: clamp(40px, 4vh, 64px) 4vw clamp(48px, 5vh, 80px);
+  }
 
-  /* บูต: ข้อความใหญ่ขึ้น อยู่กลางห้อง */
-  .boot { max-width: 760px; }
-  .boot-lines { font-size: 1.25rem; }
-  .boot .cta { align-self: flex-start; min-width: 240px; }
+  .boot { align-items: center; }
+  .boot-lines { width: min(100%, 900px); font-size: 1.75rem; }
+  .boot .cta { align-self: center; width: fit-content; min-width: 240px; }
 
-  /* ทางเดิน: ประตูกับรูปความทรงจำสลับซ้ายขวา เส้นด้ายอยู่กลาง */
-  .hall-content { max-width: 1080px; padding: 64px 48px 80px; }
-  .hall-content h1 { font-size: 2rem; }
+  .hall-content {
+    width: 100%;
+    max-width: 1700px;
+    padding: clamp(40px, 4vw, 88px) clamp(24px, 2.5vw, 56px) clamp(48px, 5vw, 100px);
+    gap: clamp(20px, 2vw, 36px);
+  }
+  .hall-content h1 { font-size: clamp(2rem, 3vw, 3.25rem); }
+  .hall-progress { font-size: 1rem; }
   .hall-route {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row dense;
-    column-gap: 96px;
-    row-gap: clamp(48px, 10vh, 96px);
-    row-gap: clamp(48px, 10dvh, 96px);
+    column-gap: clamp(96px, 7vw, 180px);
+    row-gap: clamp(48px, 4vw, 96px);
     align-items: start;
   }
   .hall-route::before, .hall-route::after { left: 50%; }
   .hall-route > :nth-child(4n + 1) { grid-column: 1; }
-  .hall-route > :nth-child(4n + 2) { grid-column: 2; margin-top: 64px; }
+  .hall-route > :nth-child(4n + 2) { grid-column: 2; margin-top: clamp(40px, 4vw, 80px); }
   .hall-route > :nth-child(4n + 3) { grid-column: 2; }
-  .hall-route > :nth-child(4n + 4) { grid-column: 1; margin-top: 64px; }
-  .memory-file, .memory-entry-2 .memory-file { width: min(100%, 420px); margin: 0 auto; }
-  .finale-door { max-width: 520px; margin-right: auto; margin-left: auto; }
+  .hall-route > :nth-child(4n + 4) { grid-column: 1; margin-top: clamp(40px, 4vw, 80px); }
+  .door-entry .door { min-height: clamp(128px, 10vw, 192px); padding: clamp(24px, 2.2vw, 48px); }
+  .memory-file, .memory-entry-2 .memory-file {
+    width: clamp(360px, 30vw, 760px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  .finale-door-holder { width: min(100%, 760px); margin: 0 auto; }
+  .finale-door { max-width: none; min-height: clamp(280px, 30vw, 480px); }
+  .secret-door { width: min(68vw, 760px); max-width: 100%; margin: clamp(16px, 2vw, 32px) auto 0; }
 
-  /* แชท: ชื่อประตูอยู่ซ้าย ข้อความอยู่ขวา */
   .chat {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    column-gap: 64px;
+    grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.2fr);
+    column-gap: clamp(64px, 5vw, 120px);
     align-content: start;
-    max-width: 1000px;
-    padding-top: 64px;
+    width: min(100%, 1720px);
+    max-width: 1720px;
+    padding: clamp(56px, 6vh, 96px) 0 48px;
+    margin: 0 auto;
   }
   .chat > header {
     grid-column: 1;
     grid-row: 1 / span 4;
     position: sticky;
-    top: 48px;
+    top: clamp(32px, 5vh, 64px);
     align-self: start;
     flex-direction: column;
     justify-content: flex-start;
-    gap: 4px;
+    gap: clamp(8px, 1vw, 20px);
     border-bottom: 0;
   }
-  .chat > header .door-label { font-size: 2rem; }
+  .chat > header .door-label { font-size: clamp(2.5rem, 4vw, 4.5rem); }
   .chat > :not(header) { grid-column: 2; }
   .chat .cta { margin-top: 24px; }
-  .msg { max-width: 70%; }
+  .chat .log, .chat .choices, .chat .tap-hint, .chat > .cta { width: 100%; max-width: 960px; }
+  .msg { max-width: 60%; }
 
-  /* ฉากจบ: รูปซ้าย จดหมายขวา */
-  .finale { max-width: 1080px; }
+  .boot, .secret-code, .secret-room { justify-content: center; align-items: center; }
+  .secret-code-content { width: min(100%, 440px); }
+  .secret-keypad { width: min(100%, 360px); gap: 12px; }
+  .secret-key { min-height: clamp(64px, 6vw, 88px); font-size: clamp(1.25rem, 1.6vw, 1.75rem); }
+  .secret-code-digit { min-height: clamp(64px, 6vw, 88px); font-size: clamp(1.5rem, 2vw, 2rem); }
+  .secret-room-content { width: min(100%, 2200px); max-width: none; gap: clamp(24px, 3vw, 56px); }
+  .secret-name-action { width: min(92vw, 2200px); max-width: none; }
+  .secret-lines { width: min(100%, 56rem); font-size: 1.2rem; }
+  .secret-return { width: min(100%, 600px); align-self: center; }
+
+  .finale {
+    width: 100%;
+    max-width: none;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(32px, 3vw, 64px) 4vw;
+  }
   .finale-content {
     display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
-    column-gap: 72px;
-    row-gap: 20px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: clamp(48px, 5vw, 128px);
+    row-gap: clamp(20px, 2vw, 36px);
     align-items: center;
     justify-items: stretch;
-    max-width: 1000px;
+    width: 100%;
+    max-width: 1640px;
+    min-height: calc(100vh - clamp(64px, 6vw, 128px));
+    min-height: calc(100dvh - clamp(64px, 6vw, 128px));
+    margin: auto;
   }
-  .finale-photo-stage { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: 12vh; top: 12dvh; align-self: start; }
+  .finale-photo-stage { grid-column: 1; grid-row: 1 / span 4; align-self: center; }
   .finale-content > :not(.finale-photo-stage) { grid-column: 2; }
   .finale-content.is-photo-less { display: flex; }
-  .finale-photo { max-height: 44vh; max-height: 44dvh; }
-  .letter { max-width: 34rem; }
+  .finale-photo { max-height: 72vh; max-height: 72dvh; }
+  .letter { max-width: 48rem; }
+  .letter-typed .type-line { font-size: 1.25rem; }
 
-  /* ดูรูปเต็ม */
-  .photo-viewer { width: min(100vw, 1080px); }
+  .photo-viewer {
+    width: 90vw;
+    height: 90vh;
+    height: 90dvh;
+    max-height: 90vh;
+    max-height: 90dvh;
+  }
+  .photo-viewer-image {
+    max-width: 88vw;
+    max-height: 78vh;
+    max-height: 78dvh;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
