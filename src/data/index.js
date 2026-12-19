@@ -2,6 +2,9 @@
 import story from './story.json';
 import finale from './finale.json';
 import secret from './secret.json';
+import vn from './vn.json';
+import casePages from './case-pages.json';
+import evidence from './evidence.json';
 
 const sceneModules = import.meta.glob('./doors/*.json', { eager: true });
 
@@ -13,4 +16,4 @@ function sceneFor(file) {
 
 export const doors = story.doors.map((d) => ({ id: d.id, scene: sceneFor(d.file) }));
 export const doorIds = doors.map((d) => d.id);
-export { story, finale, secret };
+export { story, finale, secret, vn, casePages, evidence };
