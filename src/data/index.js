@@ -1,6 +1,7 @@
 // รวมข้อมูลเนื้อเรื่องทั้งหมดไว้ที่เดียว
 import story from './story.json';
 import finale from './finale.json';
+import secret from './secret.json';
 
 const sceneModules = import.meta.glob('./doors/*.json', { eager: true });
 
@@ -12,4 +13,4 @@ function sceneFor(file) {
 
 export const doors = story.doors.map((d) => ({ id: d.id, scene: sceneFor(d.file) }));
 export const doorIds = doors.map((d) => d.id);
-export { story, finale };
+export { story, finale, secret };

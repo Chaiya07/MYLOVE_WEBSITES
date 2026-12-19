@@ -20,24 +20,32 @@ export class GameState {
   constructor(doorIds, storage) {
     this.doorIds = [...doorIds];
     this.storage = storage || globalThis.localStorage || memoryStorage();
-    this.opened = this._load();
+    const data = this._load();
+    this.opened = data.opened;
+    this.finaleSeen = data.finaleSeen;
   }
 
   _load() {
     try {
       const raw = this.storage.getItem(KEY);
-      if (!raw) return [];
+      if (!raw) return { opened: [], finaleSeen: false };
       const data = JSON.parse(raw);
       const list = Array.isArray(data.opened) ? data.opened : [];
-      return list.filter((id) => this.doorIds.includes(id));
+      return {
+        opened: list.filter((id) => this.doorIds.includes(id)),
+        finaleSeen: data.finaleSeen === true,
+      };
     } catch {
-      return [];
+      return { opened: [], finaleSeen: false };
     }
   }
 
   _save() {
     try {
-      this.storage.setItem(KEY, JSON.stringify({ opened: this.opened }));
+      this.storage.setItem(KEY, JSON.stringify({
+        opened: this.opened,
+        finaleSeen: this.finaleSeen,
+      }));
     } catch {
       // เก็บไม่ได้ (เช่น private mode) ก็เล่นต่อได้ แค่ไม่จำ
     }
@@ -71,6 +79,13 @@ export class GameState {
     return this.doorIds.length > 0 && this.opened.length === this.doorIds.length;
   }
 
+  markFinaleSeen() {
+    if (this.finaleSeen) return false;
+    this.finaleSeen = true;
+    this._save();
+    return true;
+  }
+
   // เครื่องมือสำหรับโหมด dev เท่านั้น
   unlockAll() {
     this.opened = [...this.doorIds];
@@ -79,6 +94,7 @@ export class GameState {
 
   reset() {
     this.opened = [];
+    this.finaleSeen = false;
     try {
       this.storage.removeItem(KEY);
     } catch {

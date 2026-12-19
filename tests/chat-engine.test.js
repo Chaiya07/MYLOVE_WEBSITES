@@ -28,6 +28,53 @@ test('ตรวจเจอฉากที่ผิดรูปแบบ', () =>
   assert.throws(() => new ChatEngine({ id: 'bad', messages: [] }));
 });
 
+test('ตรวจค่า ambient และ effect ที่กำหนด พร้อมยอมรับเมื่อไม่มีฟิลด์ใหม่', () => {
+  const optionalFieldsScene = {
+    id: 'optional',
+    doorLabel: '01/01',
+    messages: [{ from: 'him', text: 'hello' }],
+  };
+  assert.deepEqual(validateScene(optionalFieldsScene), []);
+  assert.deepEqual(validateScene({
+    ...optionalFieldsScene,
+    ambient: 'stars',
+    messages: [
+      { from: 'choice', options: [
+        { text: 'one', reply: { text: 'one reply' } },
+        { text: 'two', reply: { text: 'two reply' }, effect: 'shake' },
+      ] },
+    ],
+  }), []);
+  const errors = validateScene({
+    ...optionalFieldsScene,
+    ambient: 'glow',
+    messages: [
+      { from: 'choice', options: [
+        { text: 'one', reply: { text: 'one reply' }, effect: 'spin' },
+        { text: 'two', reply: { text: 'two reply' } },
+      ] },
+    ],
+  });
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /ambient/);
+  assert.match(errors[1], /effect/);
+});
+
+test('ข้อมูลตัวอย่างกำหนดบรรยากาศให้แต่ละประตูและเอฟเฟกต์ให้คำตอบแบบดื้อ', () => {
+  const ambientByDoor = Object.fromEntries(scenes.map(({ scene }) => [scene.id, scene.ambient]));
+  assert.deepEqual(ambientByDoor, {
+    'door-1': 'stars',
+    'door-2': 'rain',
+    'door-3': 'fireflies',
+  });
+  const naughtyChoice = scenes
+    .flatMap(({ scene }) => scene.messages)
+    .filter((message) => message.from === 'choice')
+    .flatMap((message) => message.options)
+    .find((option) => option.text.includes('ดื้อ'));
+  assert.equal(naughtyChoice.effect, 'shake');
+});
+
 test('เล่นจนจบ: ข้อความ, ตัวเลือก, คำตอบ, then', () => {
   const scene = JSON.parse(readFileSync(new URL('door-1.json', doorsDir), 'utf8'));
   const engine = new ChatEngine(scene);

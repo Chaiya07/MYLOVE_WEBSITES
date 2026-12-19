@@ -46,6 +46,19 @@ test('ข้อมูลใน storage เสีย ก็ไม่พัง', (
 test('reset ล้างความคืบหน้า', () => {
   const s = new GameState(['a'], fakeStorage());
   s.complete('a');
+  s.markFinaleSeen();
   s.reset();
   assert.equal(s.warmth(), 0);
+  assert.equal(s.finaleSeen, false);
+});
+
+test('เก็บ finaleSeen เพิ่มโดยไม่ทำให้ข้อมูล opened เก่าใช้ไม่ได้', () => {
+  const st = fakeStorage();
+  st.setItem('mylove.progress.v1', JSON.stringify({ opened: ['a'] }));
+  const loaded = new GameState(['a', 'b'], st);
+  assert.deepEqual(loaded.opened, ['a']);
+  assert.equal(loaded.finaleSeen, false);
+  assert.equal(loaded.markFinaleSeen(), true);
+  assert.equal(loaded.markFinaleSeen(), false);
+  assert.equal(new GameState(['a', 'b'], st).finaleSeen, true);
 });

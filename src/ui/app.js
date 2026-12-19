@@ -1,8 +1,10 @@
 import { ChatEngine } from '../engine/chat-engine.js';
 import { GameState } from '../engine/state.js';
 import { audio } from '../engine/audio.js';
-import { doors, doorIds, story, finale } from '../data/index.js';
+import { doors, doorIds, story, finale, secret } from '../data/index.js';
 import { createProgressStorage } from './progress-storage.js';
+import { createAtmosphere } from './atmosphere.js';
+import { applyPalette, setPaletteSources } from './palette.js';
 import Lenis from 'lenis';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -13,10 +15,33 @@ if (import.meta.env.DEV) import('./dev.css');
 
 const state = new GameState(doorIds, createProgressStorage());
 const root = document.getElementById('app');
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const supportsColorMix = (() => {
+  try {
+    return typeof CSS !== 'undefined' && CSS.supports('color', 'color-mix(in srgb, red, blue)');
+  } catch {
+    return false;
+  }
+})();
+setPaletteSources(document.documentElement);
+function safeMatchMedia(query) {
+  try {
+    if (typeof window.matchMedia !== 'function') return { matches: false };
+    const result = window.matchMedia(query);
+    return result && typeof result.matches === 'boolean' ? result : { matches: false };
+  } catch {
+    return { matches: false };
+  }
+}
+const reduceMotion = safeMatchMedia('(prefers-reduced-motion: reduce)').matches;
 const isDev = import.meta.env.DEV && new URLSearchParams(location.search).has('dev');
 let screenCleanup = null;
 let recentlyCompletedDoorId = null;
+let recentlyCompletedWarmth = null;
+const wideQuery = safeMatchMedia('(min-width: 900px)');
+const finePointer = safeMatchMedia('(hover: hover) and (pointer: fine)').matches;
+let transitioning = false;
+let warmthTween = null;
+const shownWarmth = { value: 0 };
 
 // ---------- ตัวช่วย ----------
 
@@ -34,12 +59,135 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-function applyWarmth() {
-  const warmth = state.warmth();
+async function waitForBootFonts() {
+  try {
+    if (!document.fonts?.ready) return;
+    await Promise.race([
+      Promise.all([
+        document.fonts.load('400 16px "Noto Sans Thai"', 'กู้คืน'),
+        document.fonts.load('500 16px "Noto Sans Thai"', 'กู้คืน'),
+        document.fonts.ready,
+      ]),
+      new Promise((resolve) => window.setTimeout(resolve, 1500)),
+    ]);
+  } catch {
+    // ไม่มี Font Loading API ก็เริ่มฉากบูตได้ตามปกติ
+  }
+}
+
+function safeVibrate(duration) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(duration);
+    }
+  } catch {
+    // Haptics are optional.
+  }
+}
+
+function safeSfx(name) {
+  try {
+    audio.sfx?.(name);
+  } catch {
+    // Sound effects are optional.
+  }
+}
+
+function createOptionalCanvas(className) {
+  try {
+    return h('canvas', { class: className, 'aria-hidden': 'true' });
+  } catch {
+    return null;
+  }
+}
+
+function startAtmosphere(canvas, preset, options) {
+  if (!canvas) return null;
+  let atmosphere = null;
+  try {
+    atmosphere = createAtmosphere(canvas, preset, options);
+    atmosphere.start();
+    return atmosphere;
+  } catch {
+    try { atmosphere?.destroy(); } catch {}
+    try { canvas.remove(); } catch {}
+    return null;
+  }
+}
+
+function stopAtmosphere(atmosphere) {
+  try {
+    atmosphere?.destroy();
+  } catch {
+    // Atmosphere cleanup must not interrupt screen navigation.
+  }
+}
+
+function formatProgress(label, value) {
+  return label ? `${label}: ${value}%` : `${value}%`;
+}
+
+function paintWarmth(warmth) {
   const percent = `${Math.round(warmth * 100)}%`;
   root.style.setProperty('--w', warmth.toFixed(2));
   root.style.setProperty('--p', percent);
   document.documentElement.style.setProperty('--p', percent);
+  if (!supportsColorMix) applyPalette(document.documentElement, warmth);
+}
+
+function applyWarmth() {
+  if (warmthTween) {
+    warmthTween.kill();
+    warmthTween = null;
+  }
+  document.documentElement.classList.remove('is-warming');
+  shownWarmth.value = state.warmth();
+  paintWarmth(shownWarmth.value);
+}
+
+function warmUp() {
+  // ห้องอุ่นขึ้นให้เห็นจริงตอนผู้ใช้อ่านข้อความสุดท้ายของประตู
+  const target = state.warmth();
+  if (reduceMotion || Math.abs(target - shownWarmth.value) < 0.001) {
+    applyWarmth();
+    return;
+  }
+  if (warmthTween) warmthTween.kill();
+  document.documentElement.classList.add('is-warming'); // ปิด transition ของพื้นหลังชั่วคราวเพื่อไม่ให้ซ้อนกับ tween
+  warmthTween = gsap.to(shownWarmth, {
+    value: target,
+    duration: 1.8,
+    ease: 'power1.inOut',
+    onUpdate: () => paintWarmth(shownWarmth.value),
+    onComplete: () => {
+      warmthTween = null;
+      document.documentElement.classList.remove('is-warming');
+    },
+  });
+}
+
+// เปลี่ยนฉากแบบจางออก-จางเข้า (ถ้าลดการเคลื่อนไหวก็ตัดทันที)
+function go(build) {
+  if (transitioning) return;
+  const current = root.firstElementChild;
+  if (reduceMotion || !current) {
+    build();
+    return;
+  }
+  transitioning = true;
+  current.classList.add('is-leaving');
+  window.setTimeout(() => {
+    try {
+      build();
+    } finally {
+      transitioning = false;
+    }
+    const next = root.firstElementChild;
+    if (!next) return;
+    next.classList.add('is-entering');
+    void next.offsetWidth;
+    requestAnimationFrame(() => next.classList.remove('is-entering'));
+  }, 260);
 }
 
 function show(screen) {
@@ -61,10 +209,12 @@ function devPanel() {
     h('button', { onclick: () => { state.unlockAll(); hall(true); } }, 'unlock all'),
     h('button', { onclick: () => { state.reset(); boot(); } }, 'reset'),
     h('button', { onclick: () => finaleScreen() }, 'finale'),
+    h('button', { onclick: () => secretCodeScreen() }, 'secret'),
   );
 }
 
-function typeLines(container, lines, done, { pause = 350, onUpdate = () => {} } = {}) {
+function typeLines(container, lines, done, { pause = 350, onUpdate = () => {}, lineClass = () => '' } = {}) {
+  const lineClassName = (index) => ['type-line', lineClass(index)].filter(Boolean).join(' ');
   // พิมพ์ทีละบรรทัด ถ้าผู้ใช้ตั้งลดการเคลื่อนไหวก็แสดงทันที
   let i = 0;
   let paragraph = null;
@@ -81,7 +231,7 @@ function typeLines(container, lines, done, { pause = 350, onUpdate = () => {} } 
   const step = () => {
     if (cancelled || completed) return;
     if (i >= lines.length) return finish();
-    paragraph = h('p', { class: 'type-line' });
+    paragraph = h('p', { class: lineClassName(i) });
     container.append(paragraph);
     const text = lines[i++];
     if (reduceMotion) {
@@ -110,7 +260,7 @@ function typeLines(container, lines, done, { pause = 350, onUpdate = () => {} } 
       clearTimeout(timer);
       if (paragraph && i > 0) paragraph.textContent = lines[i - 1];
       while (i < lines.length) {
-        paragraph = h('p', { class: 'type-line' });
+        paragraph = h('p', { class: lineClassName(i) });
         paragraph.textContent = lines[i++];
         container.append(paragraph);
       }
@@ -130,24 +280,48 @@ function boot() {
   const lines = h('div', { class: 'boot-lines', 'aria-live': 'polite' });
   const screen = h('main', { class: 'screen boot' }, lines);
   show(screen);
-  typeLines(lines, story.boot.lines, () => {
+  waitForBootFonts().then(() => typeLines(lines, story.boot.lines, () => {
     const btn = h(
       'button',
       {
         class: 'cta',
         onclick: () => {
           audio.start(); // การแตะนี้คือสัญญาณที่เบราว์เซอร์ต้องการ
-          hall(false);
+          go(() => hall(false));
         },
       },
       story.boot.startLabel,
     );
     screen.append(btn);
-    btn.focus({ preventScroll: true });
-  });
+  }));
 }
 
 // ---------- ฉาก 1: ทางเดินประตู ----------
+
+function attachLens(image) {
+  // เมาส์ส่องรูปที่ยังเบลอ: เห็นความชัดเฉพาะวงเล็กๆ ใต้เมาส์ (เฉพาะอุปกรณ์ที่มีเมาส์)
+  const lens = { r: 0 };
+  let lensTween = null;
+  const paint = () => image.style.setProperty('--lens', `${lens.r}px`);
+  const move = (event) => {
+    const box = image.getBoundingClientRect();
+    image.style.setProperty('--mx', `${event.clientX - box.left}px`);
+    image.style.setProperty('--my', `${event.clientY - box.top}px`);
+  };
+  const to = (r, duration, ease) => {
+    if (lensTween) lensTween.kill();
+    lensTween = gsap.to(lens, { r, duration, ease, onUpdate: paint });
+  };
+  image.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    move(event);
+    to(96, 0.35, 'power2.out');
+  });
+  image.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'mouse') move(event);
+  });
+  image.addEventListener('pointerleave', () => to(0, 0.3, 'power2.in'));
+}
 
 function corridorPhoto(photo, index, door, openPhoto, animateReveal) {
   const fileLabel = `unknown_${String(index + 1).padStart(2, '0')}.jpg`;
@@ -163,7 +337,7 @@ function corridorPhoto(photo, index, door, openPhoto, animateReveal) {
       'aria-hidden': opened ? 'true' : 'false',
       width: photo.width,
       height: photo.height,
-      loading: 'lazy',
+      loading: index === 0 ? 'eager' : 'lazy',
       decoding: 'async',
     }),
     h('img', {
@@ -173,7 +347,7 @@ function corridorPhoto(photo, index, door, openPhoto, animateReveal) {
       'aria-hidden': 'true',
       width: photo.width,
       height: photo.height,
-      loading: 'lazy',
+      loading: index === 0 ? 'eager' : 'lazy',
       decoding: 'async',
     }),
   );
@@ -182,6 +356,7 @@ function corridorPhoto(photo, index, door, openPhoto, animateReveal) {
       if (image.isConnected) image.classList.add('is-revealed');
     });
   }
+  if (!opened && finePointer && !reduceMotion) attachLens(image);
   const imageContent = opened
     ? h(
       'button',
@@ -207,7 +382,7 @@ function corridorPhoto(photo, index, door, openPhoto, animateReveal) {
   );
 }
 
-function corridorDoor({ id, scene }, index) {
+function corridorDoor({ id, scene }, index, onLocked) {
   const opened = state.isOpened(id);
   const unlocked = state.isUnlocked(id);
   const label = opened || unlocked
@@ -226,13 +401,125 @@ function corridorDoor({ id, scene }, index) {
       'button',
       {
         class: `door ${opened ? 'opened' : ''} ${unlocked ? '' : 'locked'}`,
-        disabled: !unlocked,
-        onclick: () => chat(id),
+        'aria-disabled': unlocked ? null : 'true',
+        onclick: (event) => {
+          if (transitioning) return;
+          if (!unlocked) {
+            onLocked(event.currentTarget);
+            return;
+          }
+          openDoor(id, event);
+        },
       },
       label,
       h('span', { class: 'door-state' }, opened ? 'เปิดแล้ว' : unlocked ? 'เปิดได้' : 'ล็อก'),
       h('span', { class: 'door-knob', 'aria-hidden': 'true' }),
     ),
+  );
+}
+
+function openDoor(id, event) {
+  if (transitioning) return;
+  safeSfx('open');
+  const entry = event.currentTarget.closest('.door-entry');
+  const route = event.currentTarget.closest('.hall-route');
+  if (!reduceMotion && entry && route) {
+    entry.classList.add('is-chosen');
+    route.classList.add('is-opening');
+  }
+  go(() => chat(id));
+}
+
+function finalDoor() {
+  // ประตูบานสุดท้ายที่ปลายทางเดิน (แทนปุ่ม) แสงใต้บานสว่างขึ้นตามการเลื่อนเข้ามา
+  let holdFrame = 0;
+  let holdStarted = 0;
+  let holdOpening = false;
+  let pointerHolding = false;
+  const holder = h('div', { class: 'finale-door-holder' });
+  const button = h(
+    'button',
+    {
+      class: 'door finale-door finale-link',
+      type: 'button',
+      'aria-label': story.hall.finalDoorLabel || 'บานสุดท้าย',
+    },
+    h('span', { class: 'door-label' }, story.hall.finalDoorLabel || 'บานสุดท้าย'),
+    h('span', { class: 'door-knob', 'aria-hidden': 'true' }),
+  );
+
+  const resetHold = () => {
+    pointerHolding = false;
+    holdStarted = 0;
+    holdOpening = false;
+    cancelAnimationFrame(holdFrame);
+    holdFrame = 0;
+    button.style.setProperty('--hold', '0');
+    button.classList.remove('is-holding');
+  };
+  const open = () => {
+    if (transitioning || holdOpening) return;
+    holdOpening = true;
+    safeSfx('hold');
+    cancelAnimationFrame(holdFrame);
+    holdFrame = 0;
+    button.classList.add('is-opening');
+    go(finaleScreen);
+  };
+  const updateHold = (time) => {
+    if (!pointerHolding) return;
+    const progress = Math.min(1, (time - holdStarted) / 1200);
+    button.style.setProperty('--hold', progress.toFixed(3));
+    if (progress >= 1) {
+      open();
+      return;
+    }
+    holdFrame = requestAnimationFrame(updateHold);
+  };
+
+  button.addEventListener('pointerdown', (event) => {
+    if (transitioning || holdOpening) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    pointerHolding = true;
+    holdStarted = performance.now();
+    button.classList.add('is-holding');
+    if (reduceMotion) open();
+    else holdFrame = requestAnimationFrame(updateHold);
+  });
+  button.addEventListener('pointerup', resetHold);
+  button.addEventListener('pointercancel', resetHold);
+  button.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') resetHold();
+  });
+  button.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      open();
+    }
+  });
+  button.addEventListener('click', (event) => {
+    if (event.detail === 0) open();
+  });
+
+  holder.append(button);
+  if (story.hall.holdHint) {
+    holder.append(h('p', { class: 'finale-door-hold-hint muted' }, story.hall.holdHint));
+  }
+  return holder;
+}
+
+function secretDoor() {
+  if (!state.finaleSeen || !secret.doorLabel) return null;
+  return h(
+    'button',
+    {
+      class: 'door secret-door',
+      type: 'button',
+      onclick: () => {
+        if (!transitioning) go(secretCodeScreen);
+      },
+    },
+    h('span', { class: 'door-label' }, secret.doorLabel),
   );
 }
 
@@ -269,9 +556,15 @@ function setupCorridorMotion(screen, restorePosition) {
   const tiltStates = [];
   let snowCleanup = () => {};
   if (!state.allDone()) {
-    const snowCanvas = h('canvas', { class: 'corridor-snow', 'aria-hidden': 'true' });
-    screen.prepend(snowCanvas);
-    snowCleanup = createSnow(snowCanvas, { count: 14, edgesOnly: true });
+    const snowCanvas = createOptionalCanvas('corridor-snow');
+    const atmosphere = startAtmosphere(snowCanvas, 'snow', {
+      max: wideQuery.matches ? 22 : 14,
+      edgesOnly: true,
+    });
+    if (snowCanvas && atmosphere) {
+      screen.prepend(snowCanvas);
+      snowCleanup = () => stopAtmosphere(atmosphere);
+    }
   }
 
   // ประตู: ค่อยๆ ปรากฏพร้อมยกขึ้นเล็กน้อย (ท่าเดียวกันทุกบาน)
@@ -356,6 +649,33 @@ function setupCorridorMotion(screen, restorePosition) {
     });
   });
 
+  // เส้นด้ายความทรงจำ: เส้นบางข้างทางเดินที่เติมสีตามการเลื่อน
+  const route = screen.querySelector('.hall-route');
+  if (route) {
+    gsap.fromTo(
+      route,
+      { '--thread': 0 },
+      {
+        '--thread': 1,
+        ease: 'none',
+        scrollTrigger: { trigger: route, start: 'top 70%', end: 'bottom 70%', scrub: true },
+      },
+    );
+  }
+  // แสงใต้ประตูบานสุดท้ายสว่างขึ้นเมื่อเลื่อนเข้าใกล้
+  const finalDoorEl = screen.querySelector('.finale-door');
+  if (finalDoorEl) {
+    gsap.fromTo(
+      finalDoorEl,
+      { '--lit': 0 },
+      {
+        '--lit': 1,
+        ease: 'none',
+        scrollTrigger: { trigger: finalDoorEl, start: 'top 95%', end: 'center 55%', scrub: true },
+      },
+    );
+  }
+
   let resumeFrame = 0;
   ScrollTrigger.refresh();
   if (restorePosition) {
@@ -368,7 +688,7 @@ function setupCorridorMotion(screen, restorePosition) {
     cancelAnimationFrame(resumeFrame);
     snowCleanup();
     ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
-    gsap.killTweensOf([...doorEntries, ...memoryEntries, ...memoryFiles, ...tiltStates]);
+    gsap.killTweensOf([...doorEntries, ...memoryEntries, ...memoryFiles, ...tiltStates, route, finalDoorEl].filter(Boolean));
     clearTiltTimers.forEach((clearTimer) => clearTimer());
     gsap.ticker.remove(raf);
     lenis.off('scroll', ScrollTrigger.update);
@@ -379,11 +699,81 @@ function setupCorridorMotion(screen, restorePosition) {
 
 function hall(restorePosition = false) {
   const fullPhoto = h('img', { class: 'photo-viewer-image', alt: '', decoding: 'async' });
+  const progressLabel = story.hall.progressLabel || '';
+  const finalProgress = Math.round(state.warmth() * 100);
+  const progress = h('p', {
+    class: 'hall-progress',
+    'aria-label': formatProgress(progressLabel, finalProgress),
+    'aria-live': 'off',
+  }, formatProgress(progressLabel, finalProgress));
+  const lockedStatus = h('p', {
+    class: 'locked-hint',
+    role: 'status',
+    'aria-live': 'polite',
+    hidden: true,
+  });
+  const transientTimers = new Set();
+  const shakeTimers = new Map();
+  let statusTimer = 0;
+  let progressFrame = 0;
+  const trackTimeout = (callback, delay) => {
+    const timer = window.setTimeout(() => {
+      transientTimers.delete(timer);
+      callback();
+    }, delay);
+    transientTimers.add(timer);
+    return timer;
+  };
+  const clearTrackedTimeout = (timer) => {
+    if (!timer) return;
+    window.clearTimeout(timer);
+    transientTimers.delete(timer);
+  };
+  const showLockedHint = (button) => {
+    if (!reduceMotion) {
+      const previousTimer = shakeTimers.get(button);
+      clearTrackedTimeout(previousTimer);
+      button.classList.remove('is-locked-shaking');
+      void button.offsetWidth;
+      button.classList.add('is-locked-shaking');
+      shakeTimers.set(button, trackTimeout(() => {
+        button.classList.remove('is-locked-shaking');
+        shakeTimers.delete(button);
+      }, 360));
+    }
+    if (!story.hall.lockedHint) return;
+    clearTrackedTimeout(statusTimer);
+    lockedStatus.hidden = true;
+    lockedStatus.textContent = story.hall.lockedHint;
+    lockedStatus.hidden = false;
+    statusTimer = trackTimeout(() => {
+      lockedStatus.hidden = true;
+      statusTimer = 0;
+    }, 2400);
+  };
+
+  const progressStartWarmth = recentlyCompletedWarmth;
+  recentlyCompletedWarmth = null;
+  if (progressStartWarmth !== null && !reduceMotion) {
+    const startValue = Math.round(progressStartWarmth * 100);
+    const startTime = performance.now();
+    progress.textContent = formatProgress(progressLabel, startValue);
+    const updateProgress = (time) => {
+      const amount = Math.min(1, (time - startTime) / 1000);
+      const eased = 1 - ((1 - amount) ** 3);
+      const value = Math.round(startValue + (finalProgress - startValue) * eased);
+      progress.textContent = formatProgress(progressLabel, value);
+      if (amount < 1) progressFrame = requestAnimationFrame(updateProgress);
+      else progressFrame = 0;
+    };
+    progressFrame = requestAnimationFrame(updateProgress);
+  }
+
   let lastPhotoTrigger = null;
   const photoPanel = h(
     'div',
     { class: 'photo-viewer-panel' },
-    h('button', { class: 'photo-viewer-close', type: 'button', onclick: () => photoDialog.close() }, 'ปิด'),
+    h('button', { class: 'photo-viewer-close', type: 'button', onclick: () => closePhoto() }, 'ปิด'),
     fullPhoto,
   );
   const photoDialog = h(
@@ -391,22 +781,41 @@ function hall(restorePosition = false) {
     { class: 'photo-viewer', 'aria-label': 'ภาพความทรงจำ' },
     photoPanel,
   );
+  const nativePhotoDialog = typeof photoDialog.showModal === 'function';
+  const closePhoto = () => {
+    if (!photoDialog.hasAttribute('open')) return;
+    if (nativePhotoDialog && typeof photoDialog.close === 'function') {
+      photoDialog.close();
+      return;
+    }
+    photoDialog.removeAttribute('open');
+    photoDialog.classList.remove('is-fallback-open');
+    photoDialog.dispatchEvent(new Event('close'));
+  };
   const openPhoto = (trigger, photo, src) => {
     lastPhotoTrigger = trigger;
     fullPhoto.src = src;
     fullPhoto.alt = photo.alt;
-    photoDialog.showModal();
+    if (nativePhotoDialog) {
+      photoDialog.showModal();
+    } else {
+      photoDialog.setAttribute('role', 'dialog');
+      photoDialog.setAttribute('aria-modal', 'true');
+      photoDialog.setAttribute('open', '');
+      photoDialog.classList.add('is-fallback-open');
+      photoDialog.querySelector('.photo-viewer-close').focus({ preventScroll: true });
+    }
     requestAnimationFrame(() => {
-      if (photoDialog.open) photoDialog.classList.add('is-visible');
+      if (photoDialog.hasAttribute('open')) photoDialog.classList.add('is-visible');
     });
   };
   photoDialog.addEventListener('click', (event) => {
-    if (event.target === photoDialog || event.target === photoPanel) photoDialog.close();
+    if (event.target === photoDialog || event.target === photoPanel) closePhoto();
   });
   photoDialog.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
-      photoDialog.close();
+      closePhoto();
     }
   });
   photoDialog.addEventListener('close', () => {
@@ -419,7 +828,7 @@ function hall(restorePosition = false) {
 
   const route = h('ol', { class: 'hall-route' });
   doors.forEach((door, index) => {
-    route.append(corridorDoor(door, index));
+    route.append(corridorDoor(door, index, showLockedHint));
     const photo = story.photos && story.photos[index];
     if (photo) {
       route.append(
@@ -436,16 +845,25 @@ function hall(restorePosition = false) {
       'div',
       { class: 'hall-content' },
       h('h1', {}, story.hall.title),
+      progress,
       h('p', { class: 'hall-hint muted' }, story.hall.hint),
       route,
-      state.allDone() ? h('button', { class: 'cta finale-link', onclick: finaleScreen }, 'บานสุดท้าย') : null,
+      state.allDone() ? finalDoor() : null,
+      secretDoor(),
       muteButton(),
     ),
     photoDialog,
+    lockedStatus,
   );
   show(screen);
   const shouldRestore = restorePosition || state.opened.length > 0;
-  screenCleanup = setupCorridorMotion(screen, shouldRestore);
+  const motionCleanup = setupCorridorMotion(screen, shouldRestore);
+  screenCleanup = () => {
+    motionCleanup();
+    cancelAnimationFrame(progressFrame);
+    transientTimers.forEach((timer) => window.clearTimeout(timer));
+    transientTimers.clear();
+  };
 }
 
 function muteButton() {
@@ -466,7 +884,7 @@ function muteButton() {
 
 // ---------- ฉากประตู: แชท ----------
 
-function redactedNode(text) {
+function redactedNode(text, registerCleanup = () => {}) {
   // แถบกว้างตามความยาวข้อความ (ตัวอักษรไทยกว้างประมาณ 0.6em)
   const chars = Math.max(4, Math.min(text.length, 28));
   const wrapper = h('span', { class: 'redacted-wrap' });
@@ -483,8 +901,13 @@ function redactedNode(text) {
   el.style.setProperty('--chars', chars);
   let moved = 0;
   let last = null;
-  let timer = null;
+  let timer = 0;
   let revealed = false;
+  const clearHoldTimer = () => {
+    window.clearTimeout(timer);
+    timer = 0;
+  };
+  registerCleanup(clearHoldTimer);
 
   const scatterPixels = () => {
     if (reduceMotion) return;
@@ -499,14 +922,13 @@ function redactedNode(text) {
       pixel.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
       wrapper.append(pixel);
       pixel.addEventListener('animationend', () => pixel.remove(), { once: true });
-      setTimeout(() => pixel.remove(), 750);
     }
   };
 
   const reveal = () => {
     if (revealed) return;
     revealed = true;
-    clearTimeout(timer);
+    clearHoldTimer();
     scatterPixels();
     el.textContent = text;
     el.classList.add('revealed');
@@ -521,7 +943,8 @@ function redactedNode(text) {
     el.setPointerCapture(e.pointerId);
     last = { x: e.clientX, y: e.clientY };
     moved = 0;
-    timer = setTimeout(reveal, 600);
+    clearHoldTimer();
+    timer = window.setTimeout(reveal, 600);
   });
   el.addEventListener('pointermove', (e) => {
     if (!last || revealed) return;
@@ -529,7 +952,7 @@ function redactedNode(text) {
     last = { x: e.clientX, y: e.clientY };
     if (moved > 70) reveal();
   });
-  const cancel = () => { last = null; clearTimeout(timer); };
+  const cancel = () => { last = null; clearHoldTimer(); };
   el.addEventListener('pointerup', cancel);
   el.addEventListener('pointercancel', cancel);
   el.addEventListener('keydown', (e) => {
@@ -539,33 +962,74 @@ function redactedNode(text) {
   return wrapper;
 }
 
-function bubble(message) {
-  const body = message.redacted ? redactedNode(message.text) : message.text;
+function bubble(message, registerCleanup) {
+  const body = message.redacted ? redactedNode(message.text, registerCleanup) : message.text;
   return h('div', { class: `msg from-${message.from}` }, body);
 }
 
 function chat(doorId) {
   const door = doors.find((d) => d.id === doorId);
   const engine = new ChatEngine(door.scene);
+  const ambientCanvas = door.scene.ambient && door.scene.ambient !== 'none' && !reduceMotion
+    ? createOptionalCanvas('chat-atmosphere')
+    : null;
   const log = h('div', { class: 'log', 'aria-live': 'polite' });
   const choices = h('div', { class: 'choices' });
   const tapHint = h('p', { class: 'tap-hint muted' }, 'แตะเพื่ออ่านต่อ');
   const screen = h(
     'main',
     { class: 'screen chat' },
+    ambientCanvas,
     h('header', {}, h('span', { class: 'door-label' }, door.scene.doorLabel), h('span', { class: 'muted' }, door.scene.title || '')),
     log,
     choices,
     tapHint,
   );
   show(screen);
+  const atmosphere = ambientCanvas
+    ? startAtmosphere(ambientCanvas, door.scene.ambient, { max: wideQuery.matches ? 44 : 28 })
+    : null;
+
+  let typingTimer = 0;
+  let typingEvent = null;
+  let typingNode = null;
+  const recoveredMessages = new Set();
+  const redactedCleanups = new Set();
+  let recoveredLineShown = false;
 
   const scrollDown = () => log.lastElementChild && log.lastElementChild.scrollIntoView({ block: 'end', behavior: reduceMotion ? 'auto' : 'smooth' });
 
-  function advance() {
-    const ev = engine.next();
+  const maybeShowRecoveredLine = () => {
+    if (recoveredLineShown || !door.scene.recoveredLine || recoveredMessages.size === 0) return;
+    if (engine.pending || engine.queue.some((item) => item.from === 'choice')) return;
+    const total = engine.redactedCount();
+    if (total === 0 || recoveredMessages.size < total) return;
+    recoveredLineShown = true;
+    log.append(h('div', { class: 'msg from-system recovered-line' }, door.scene.recoveredLine));
+    scrollDown();
+  };
+
+  const onRecovered = (event) => {
+    recoveredMessages.add(event.target);
+    safeVibrate(12);
+    safeSfx('recover');
+    maybeShowRecoveredLine();
+  };
+  screen.addEventListener('recovered', onRecovered);
+
+  screenCleanup = () => {
+    window.clearTimeout(typingTimer);
+    typingEvent = null;
+    typingNode = null;
+    redactedCleanups.forEach((cleanup) => cleanup());
+    redactedCleanups.clear();
+    screen.removeEventListener('recovered', onRecovered);
+    stopAtmosphere(atmosphere);
+  };
+
+  function render(ev) {
     if (ev.type === 'message') {
-      log.append(bubble(ev.message));
+      log.append(bubble(ev.message, (cleanup) => redactedCleanups.add(cleanup)));
       scrollDown();
     } else if (ev.type === 'choice') {
       tapHint.hidden = true;
@@ -576,8 +1040,11 @@ function chat(doorId) {
             onclick: () => {
               choices.replaceChildren();
               const picked = engine.choose(i);
-              log.append(h('div', { class: 'msg from-her chosen' }, picked.text));
+              safeSfx('choice');
+              const effect = !reduceMotion && picked.effect ? ` effect-${picked.effect}` : '';
+              log.append(h('div', { class: `msg from-her chosen${effect}` }, picked.text));
               tapHint.hidden = false;
+              maybeShowRecoveredLine();
               scrollDown();
             },
           }, o.text),
@@ -586,11 +1053,48 @@ function chat(doorId) {
     } else if (ev.type === 'end') {
       tapHint.hidden = true;
       screen.removeEventListener('click', onTap);
+      const previousWarmth = state.warmth();
       const first = state.complete(doorId);
-      if (first) recentlyCompletedDoorId = doorId;
-      applyWarmth(); // ห้องอุ่นขึ้นหลังผ่านประตู
-      screen.append(h('button', { class: 'cta', onclick: () => hall(true) }, first ? 'กลับสู่ทางเดิน' : 'กลับ'));
+      if (first) {
+        recentlyCompletedDoorId = doorId;
+        recentlyCompletedWarmth = previousWarmth;
+      }
+      warmUp(); // ห้องอุ่นขึ้นหลังผ่านประตู ให้เห็นค่อยๆ เปลี่ยน
+      screen.append(h('button', { class: 'cta', onclick: () => go(() => hall(true)) }, first ? 'กลับสู่ทางเดิน' : 'กลับ'));
     }
+  }
+
+  function flushTyping() {
+    if (!typingEvent) return;
+    window.clearTimeout(typingTimer);
+    typingNode?.remove();
+    const ev = typingEvent;
+    typingEvent = null;
+    typingNode = null;
+    render(ev);
+  }
+
+  function advance() {
+    if (typingEvent) {
+      flushTyping(); // แตะระหว่างรอ = ข้ามไปอ่านเลย
+      return;
+    }
+    const ev = engine.next();
+    if (ev.type === 'message' && ev.message.from === 'him' && !reduceMotion && log.children.length > 0) {
+      typingEvent = ev;
+      typingNode = h(
+        'div',
+        { class: 'msg from-him typing', 'aria-hidden': 'true' },
+        h('span', { class: 'dot' }),
+        h('span', { class: 'dot' }),
+        h('span', { class: 'dot' }),
+      );
+      log.append(typingNode);
+      scrollDown();
+      typingTimer = window.setTimeout(flushTyping, Math.min(900, 380 + ev.message.text.length * 8));
+      return;
+    }
+    render(ev);
   }
 
   function onTap(e) {
@@ -601,97 +1105,16 @@ function chat(doorId) {
   advance(); // แสดงข้อความแรกทันที
 }
 
-function createSnow(canvas, { count = 48, edgesOnly = false } = {}) {
-  const context = canvas.getContext('2d', { alpha: true });
-  if (!context) {
-    console.error('Unable to create the snow canvas context.');
-    return () => {};
-  }
-
-  let width = 0;
-  let height = 0;
-  let frame = 0;
-  let lastFrame = 0;
-  let active = false;
-  const randomX = () => {
-    const currentWidth = width || window.innerWidth;
-    if (!edgesOnly) return Math.random() * currentWidth;
-    const edgeWidth = Math.min(22, currentWidth * 0.06);
-    return Math.random() < 0.5
-      ? Math.random() * edgeWidth
-      : currentWidth - Math.random() * edgeWidth;
-  };
-  const flakes = Array.from({ length: count }, () => ({
-    x: randomX(),
-    y: Math.random() * window.innerHeight,
-    size: 1 + Math.random() * 2,
-    speed: 4 + Math.random() * 4,
-  }));
-
-  const resize = () => {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  };
-
-  const draw = (time) => {
-    if (!active) return;
-    const delta = lastFrame ? Math.min((time - lastFrame) / 1000, 0.1) : 0;
-    lastFrame = time;
-    context.clearRect(0, 0, width, height);
-    context.fillStyle = getComputedStyle(document.body).color;
-    context.globalAlpha = 0.4;
-    for (const flake of flakes) {
-      flake.y += flake.speed * delta;
-      if (flake.y > height) {
-        flake.y = -flake.size;
-        flake.x = randomX();
-      }
-      context.fillRect(flake.x, flake.y, flake.size, flake.size);
-    }
-    context.globalAlpha = 1;
-    frame = requestAnimationFrame(draw);
-  };
-
-  const onVisibilityChange = () => {
-    if (document.hidden) {
-      active = false;
-      cancelAnimationFrame(frame);
-      frame = 0;
-      lastFrame = 0;
-    } else if (!active) {
-      active = true;
-      frame = requestAnimationFrame(draw);
-    }
-  };
-
-  resize();
-  window.addEventListener('resize', resize, { passive: true });
-  document.addEventListener('visibilitychange', onVisibilityChange);
-  if (!document.hidden) {
-    active = true;
-    frame = requestAnimationFrame(draw);
-  }
-
-  return () => {
-    active = false;
-    cancelAnimationFrame(frame);
-    frame = 0;
-    window.removeEventListener('resize', resize);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    canvas.remove();
-  };
-}
-
 // ---------- ฉากสุดท้าย: ห้องเงียบและจดหมาย ----------
 
 function finaleScreen() {
-  const content = h('div', { class: 'finale-content' });
+  const contentClass = finale.finalePhoto?.file
+    ? 'finale-content'
+    : 'finale-content is-photo-less';
+  const content = h('div', { class: contentClass });
   const screen = h('main', { class: 'screen finale' }, content);
   show(screen);
+  state.markFinaleSeen();
   root.style.setProperty('--w', '1');
   root.style.setProperty('--p', '100%');
   document.documentElement.style.setProperty('--p', '100%');
@@ -701,6 +1124,7 @@ function finaleScreen() {
   let typeController = null;
   let scrollFrame = 0;
   let snowCleanup = () => {};
+  let snowAtmosphere = null;
   const timers = new Set();
   const frames = new Set();
   const lines = [...finale.letter, finale.signature];
@@ -739,7 +1163,7 @@ function finaleScreen() {
   const showReturnButton = () => {
     const button = h(
       'button',
-      { class: 'cta finale-return', onclick: () => hall(true) },
+      { class: 'cta finale-return', onclick: () => go(() => hall(true)) },
       finale.returnLabel || story.hall.title || '',
     );
     content.append(button);
@@ -775,12 +1199,26 @@ function finaleScreen() {
       {
         pause: 900,
         onUpdate: scrollLatestLine,
+        lineClass: (index) => (index === lines.length - 1 ? 'is-signature' : index === lines.length - 2 ? 'is-closing' : ''),
       },
     );
   };
 
   const onScreenClick = (event) => {
-    if (typing && !event.target.closest('button')) typeController?.skip();
+    if (event.target.closest('button')) return;
+    if (typing) {
+      typeController?.skip();
+      return;
+    }
+    if (reduceMotion || !snowAtmosphere) return;
+    const point = event.clientX && event.clientY
+      ? { x: event.clientX, y: event.clientY }
+      : null;
+    try {
+      snowAtmosphere.burst(point?.x, point?.y);
+    } catch {
+      // A failed burst does not affect the letter.
+    }
   };
   screen.addEventListener('click', onScreenClick);
 
@@ -816,7 +1254,13 @@ function finaleScreen() {
       loading: 'eager',
       decoding: 'async',
     });
-    const figure = h('figure', { class: 'finale-photo-stage' }, image, caption);
+    const photoProgress = h('p', {
+      class: 'finale-progress',
+      'aria-label': formatProgress(story.hall.progressLabel, 100),
+      'aria-live': 'off',
+    }, '100%');
+    const glow = h('div', { class: 'finale-glow', 'aria-hidden': 'true' });
+    const figure = h('figure', { class: 'finale-photo-stage' }, glow, image, photoProgress, caption);
     content.append(figure);
 
     let revealed = false;
@@ -825,9 +1269,13 @@ function finaleScreen() {
       revealed = true;
       requestFrame(() => figure.classList.add('is-visible'));
       if (!reduceMotion) {
-        const canvas = h('canvas', { class: 'finale-snow', 'aria-hidden': 'true' });
-        screen.prepend(canvas);
-        snowCleanup = createSnow(canvas);
+        const canvas = createOptionalCanvas('finale-snow');
+        const atmosphere = startAtmosphere(canvas, 'snow', { max: wideQuery.matches ? 80 : 48 });
+        if (canvas && atmosphere) {
+          screen.prepend(canvas);
+          snowAtmosphere = atmosphere;
+          snowCleanup = () => stopAtmosphere(atmosphere);
+        }
       }
       later(() => {
         figure.classList.add('name-revealed');
@@ -866,6 +1314,304 @@ function finaleScreen() {
     typeController?.cancel();
     snowCleanup();
     screen.removeEventListener('click', onScreenClick);
+  };
+}
+
+function secretCodeScreen() {
+  let entered = '';
+  let wrongTimer = 0;
+  const digits = h('div', { class: 'secret-code-digits', 'aria-label': 'รหัสตัวเลขสี่หลัก', 'aria-live': 'polite' });
+  const keypad = h('div', { class: 'secret-keypad', 'aria-label': secret.hint || '' });
+  const panel = h('section', { class: 'secret-code-panel' });
+  const screen = h(
+    'main',
+    { class: 'screen secret-code' },
+    h('div', { class: 'secret-code-content' }, h('p', { class: 'secret-hint muted' }, secret.hint || ''), digits, panel),
+  );
+  show(screen);
+
+  const updateDigits = () => {
+    digits.replaceChildren();
+    for (let index = 0; index < 4; index += 1) {
+      digits.append(h('span', { class: 'secret-code-digit' }, entered[index] || ''));
+    }
+  };
+  const clearWithShake = () => {
+    panel.classList.remove('is-wrong');
+    void panel.offsetWidth;
+    panel.classList.add('is-wrong');
+    safeVibrate(20);
+    entered = '';
+    updateDigits();
+    wrongTimer = window.setTimeout(() => panel.classList.remove('is-wrong'), 420);
+  };
+  const pressDigit = (digit) => {
+    if (transitioning || entered.length >= 4) return;
+    entered += digit;
+    updateDigits();
+    safeVibrate(8);
+    if (entered.length === 4) {
+      if (Array.isArray(secret.codes) && secret.codes.includes(entered)) {
+        safeSfx('secret');
+        go(secretRoomScreen);
+      } else {
+        clearWithShake();
+      }
+    }
+  };
+
+  for (let row = 1; row <= 9; row += 1) {
+    keypad.append(h(
+      'button',
+      {
+        class: 'secret-key',
+        type: 'button',
+        'aria-label': String(row),
+        onclick: () => pressDigit(String(row)),
+      },
+      String(row),
+    ));
+  }
+  keypad.append(h(
+    'button',
+    { class: 'secret-key secret-key-zero', type: 'button', 'aria-label': '0', onclick: () => pressDigit('0') },
+    '0',
+  ));
+  panel.append(digits, keypad);
+
+  const onKeyDown = (event) => {
+    if (/^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      pressDigit(event.key);
+    }
+  };
+  window.addEventListener('keydown', onKeyDown);
+  screenCleanup = () => {
+    window.removeEventListener('keydown', onKeyDown);
+    window.clearTimeout(wrongTimer);
+  };
+  updateDigits();
+}
+
+function secretRoomScreen() {
+  const content = h('div', { class: 'secret-room-content' });
+  const screen = h('main', { class: 'screen secret-room' }, content);
+  show(screen);
+
+  let disposed = false;
+  let frame = 0;
+  let startTime = 0;
+  let scatterUntil = 0;
+  let reassembleStart = 0;
+  let particles = [];
+  let letterCanvas = null;
+  let nameAction = null;
+  let buildTargets = null;
+  let resizeHandler = null;
+  let lineController = null;
+
+  if (reduceMotion) {
+    content.append(h('h1', { class: 'secret-name' }, secret.name || ''));
+  } else {
+    letterCanvas = createOptionalCanvas('secret-name-canvas');
+    if (letterCanvas) {
+      nameAction = h(
+        'button',
+        { class: 'secret-name-action', type: 'button', 'aria-label': secret.name || '' },
+        letterCanvas,
+      );
+      content.append(h('h1', { class: 'visually-hidden' }, secret.name || ''), nameAction);
+    } else {
+      content.append(h('h1', { class: 'secret-name' }, secret.name || ''));
+    }
+  }
+
+  const typed = h('div', { class: 'secret-lines', 'aria-live': 'polite' });
+  const returnButton = h(
+    'button',
+    { class: 'cta secret-return', type: 'button', onclick: () => go(() => hall(true)) },
+    story.hall.title || '',
+  );
+  content.append(typed);
+
+  const startLineTyping = () => {
+    lineController = typeLines(typed, Array.isArray(secret.lines) ? secret.lines : [], () => {
+      content.append(returnButton);
+    }, { pause: 900 });
+  };
+
+  const showStaticName = () => {
+    if (!content.querySelector('.secret-name')) {
+      content.prepend(h('h1', { class: 'secret-name' }, secret.name || ''));
+    }
+    if (letterCanvas) {
+      cancelAnimationFrame(frame);
+      nameAction?.remove();
+      letterCanvas = null;
+      nameAction = null;
+    }
+    if (resizeHandler) window.removeEventListener('resize', resizeHandler);
+  };
+
+  if (!reduceMotion && letterCanvas) {
+    let context = null;
+    let offscreen = null;
+    let offContext = null;
+    try {
+      context = letterCanvas.getContext('2d', { alpha: true });
+      offscreen = document.createElement('canvas');
+      offContext = offscreen.getContext('2d', { alpha: true });
+    } catch {
+      showStaticName();
+    }
+
+    if (!context || !offContext) showStaticName();
+
+    buildTargets = () => {
+      const width = Math.min(window.innerWidth - 40, 560);
+      const height = Math.min(220, Math.max(160, window.innerHeight * 0.24));
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      letterCanvas.width = Math.round(width * ratio);
+      letterCanvas.height = Math.round(height * ratio);
+      letterCanvas.style.width = `${width}px`;
+      letterCanvas.style.height = `${height}px`;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      offscreen.width = Math.ceil(width);
+      offscreen.height = Math.ceil(height);
+      let fontSize = 96;
+      offContext.clearRect(0, 0, width, height);
+      offContext.textAlign = 'center';
+      offContext.textBaseline = 'middle';
+      offContext.fillStyle = '#fff';
+      do {
+        fontSize -= 2;
+        offContext.font = `700 ${fontSize}px "Noto Sans Thai", sans-serif`;
+      } while (fontSize > 32 && offContext.measureText(secret.name || '').width > width - 32);
+      offContext.fillText(secret.name || '', width / 2, height / 2);
+
+      const pixels = offContext.getImageData(0, 0, Math.ceil(width), Math.ceil(height)).data;
+      const candidates = [];
+      for (let y = 2; y < height - 2; y += 3) {
+        for (let x = 2; x < width - 2; x += 3) {
+          if (pixels[(y * Math.ceil(width) + x) * 4 + 3] > 128) candidates.push({ x, y });
+        }
+      }
+      const targetCount = Math.min(220, candidates.length);
+      if (!targetCount) throw new Error('Name glyph has no canvas pixels');
+      particles = [];
+      for (let index = 0; index < targetCount; index += 1) {
+        const candidate = candidates[Math.floor((index * candidates.length) / targetCount)];
+        const startX = Math.random() * width;
+        const startY = Math.random() * height;
+        particles.push({
+          x: startX,
+          y: startY,
+          sx: startX,
+          sy: startY,
+          tx: candidate.x,
+          ty: candidate.y,
+          vx: 0,
+          vy: 0,
+        });
+      }
+      startTime = performance.now();
+      reassembleStart = startTime;
+      scatterUntil = 0;
+    };
+
+    const ease = (value) => 1 - ((1 - value) ** 3);
+    const drawName = (time) => {
+      if (disposed) return;
+      try {
+        const width = parseFloat(letterCanvas.style.width);
+        const height = parseFloat(letterCanvas.style.height);
+        context.clearRect(0, 0, width, height);
+        context.fillStyle = getComputedStyle(document.body).color;
+
+        for (const particle of particles) {
+          if (particle.sx === 0 && particle.sy === 0) {
+            particle.sx = particle.x;
+            particle.sy = particle.y;
+          }
+          if (scatterUntil && time < scatterUntil) {
+            particle.vx += (Math.random() - 0.5) * 0.8;
+            particle.vy += (Math.random() - 0.5) * 0.8;
+            particle.x += particle.vx;
+            particle.y += particle.vy;
+          } else if (reassembleStart) {
+            const progress = Math.min(1, (time - reassembleStart) / 2500);
+            const amount = ease(progress);
+            particle.x = particle.sx + (particle.tx - particle.sx) * amount;
+            particle.y = particle.sy + (particle.ty - particle.sy) * amount;
+            if (progress >= 1) reassembleStart = 0;
+          } else {
+            const progress = Math.min(1, (time - startTime) / 2500);
+            const amount = ease(progress);
+            particle.x = particle.sx + (particle.tx - particle.sx) * amount;
+            particle.y = particle.sy + (particle.ty - particle.sy) * amount;
+          }
+          context.globalAlpha = 0.35 + 0.2 * Math.min(1, (time - startTime) / 2500);
+          context.beginPath();
+          context.arc(particle.x, particle.y, 1.25, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.globalAlpha = 1;
+        frame = requestAnimationFrame(drawName);
+      } catch {
+        showStaticName();
+      }
+    };
+
+    const scatterAndReassemble = () => {
+      scatterUntil = performance.now() + 650;
+      reassembleStart = scatterUntil;
+      for (const particle of particles) {
+        particle.sx = particle.x;
+        particle.sy = particle.y;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 5;
+        particle.vx = Math.cos(angle) * speed;
+        particle.vy = Math.sin(angle) * speed;
+      }
+    };
+
+    const onNameKeyDown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        scatterAndReassemble();
+      }
+    };
+    resizeHandler = () => {
+      try {
+        buildTargets();
+      } catch {
+        showStaticName();
+      }
+    };
+    if (letterCanvas) {
+      try {
+        buildTargets();
+      } catch {
+        showStaticName();
+      }
+    }
+    if (letterCanvas) {
+      nameAction.addEventListener('click', scatterAndReassemble);
+      nameAction.addEventListener('keydown', onNameKeyDown);
+      frame = requestAnimationFrame(drawName);
+      window.addEventListener('resize', resizeHandler, { passive: true });
+    }
+  }
+
+  startLineTyping();
+
+  screenCleanup = () => {
+    disposed = true;
+    lineController?.cancel();
+    cancelAnimationFrame(frame);
+    nameAction?.remove();
+    if (resizeHandler) window.removeEventListener('resize', resizeHandler);
   };
 }
 

@@ -12,7 +12,32 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <link rel="preload" href="https://fonts.gstatic.com/s/notosansthai/v29/iJWQBXeUZi_OHPqn4wq6hQ2_hbJ1xyN9wd43SofNWcdfKI2hX2g.woff2" as="font" type="font/woff2" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500&display=swap" rel="stylesheet" />
+    <script>
+      var matchMediaWorks = false;
+      if (typeof window.matchMedia === 'function') {
+        try {
+          matchMediaWorks = typeof window.matchMedia('(min-width: 0px)').matches === 'boolean';
+        } catch (error) {
+          matchMediaWorks = false;
+        }
+      }
+      if (!matchMediaWorks) {
+        window.matchMedia = function (media) {
+          return {
+            matches: false,
+            media: media,
+            onchange: null,
+            addListener: function () {},
+            removeListener: function () {},
+            addEventListener: function () {},
+            removeEventListener: function () {},
+            dispatchEvent: function () { return false; },
+          };
+        };
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

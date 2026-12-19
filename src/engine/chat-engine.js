@@ -2,6 +2,8 @@
 // รูปแบบข้อมูลดูที่ src/data/doors/*.json
 
 const SPEAKERS = ['system', 'him', 'her'];
+const AMBIENT_PRESETS = ['stars', 'fireflies', 'rain', 'snow', 'none'];
+const CHOICE_EFFECTS = ['shake', 'bounce'];
 
 /** ตรวจไฟล์ฉากแชท คืนรายการข้อผิดพลาด (ว่าง = ผ่าน) ภาษาไทยเพื่อให้ไชยยาอ่านออกเอง */
 export function validateScene(scene) {
@@ -9,6 +11,12 @@ export function validateScene(scene) {
   if (!scene || typeof scene !== 'object') return ['ฉากต้องเป็น object'];
   for (const key of ['id', 'doorLabel']) {
     if (!scene[key]) errors.push(`ขาดฟิลด์ "${key}"`);
+  }
+  if (scene.ambient !== undefined && !AMBIENT_PRESETS.includes(scene.ambient)) {
+    errors.push('"ambient" ต้องเป็น stars | fireflies | rain | snow | none');
+  }
+  if (scene.recoveredLine !== undefined && (typeof scene.recoveredLine !== 'string' || !scene.recoveredLine.trim())) {
+    errors.push('"recoveredLine" ต้องเป็นข้อความที่ไม่ว่าง');
   }
   if (!Array.isArray(scene.messages) || scene.messages.length === 0) {
     errors.push('"messages" ต้องเป็น array ที่ไม่ว่าง');
@@ -25,6 +33,9 @@ export function validateScene(scene) {
         const oat = `${at}.options[${j}]`;
         if (!o.text) errors.push(`${oat}: ขาด "text"`);
         if (!o.reply || !o.reply.text) errors.push(`${oat}: ขาด "reply.text"`);
+        if (o.effect !== undefined && !CHOICE_EFFECTS.includes(o.effect)) {
+          errors.push(`${oat}: effect ต้องเป็น shake | bounce`);
+        }
         if (o.reply && o.reply.from && !SPEAKERS.includes(o.reply.from)) {
           errors.push(`${oat}: reply.from ต้องเป็น system | him | her`);
         }
