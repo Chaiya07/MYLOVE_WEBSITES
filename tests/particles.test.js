@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canvasPixelRatio,
+  createSnowflake,
   getParticleMotion,
   particleCountForWidth
 } from "../src/particles.js";
@@ -30,4 +31,31 @@ test("particle density and canvas resolution stay within device limits", () => {
   assert.ok(particleCountForWidth(1280) <= 80);
   assert.equal(canvasPixelRatio(3), 2);
   assert.equal(canvasPixelRatio(0), 1);
+});
+
+test("snowflakes have three depth sizes and drift sideways", () => {
+  const depths = [0, 1, 2].map((depth) => ({
+    near: createSnowflake(depth, () => 0),
+    far: createSnowflake(depth, () => 1)
+  }));
+
+  assert.deepEqual(
+    depths.map(({ near }) => near.snowRadius),
+    [1, 2.5, 4]
+  );
+  assert.deepEqual(
+    depths.map(({ far }) => far.snowRadius),
+    [1.5, 3, 4.5]
+  );
+  for (const { near, far } of depths) {
+    assert.ok(near.snowRadius * 2 >= 2);
+    assert.ok(far.snowRadius * 2 <= 9);
+    assert.ok(near.horizontalDrift < 0);
+    assert.ok(far.horizontalDrift > 0);
+    assert.ok(far.sway > 0);
+  }
+});
+
+test("snowflake depth rejects unsupported layers", () => {
+  assert.throws(() => createSnowflake(3), RangeError);
 });

@@ -40,8 +40,24 @@
   --photo-placeholder: #e9e4da;
   --photo-placeholder-highlight: #faf5e9;
   --ease-color: cubic-bezier(0.2, 0.65, 0.3, 1);
-  --font-heading: "Charm", cursive;
-  --font-body: "Trirong", Georgia, serif;
+  --p: 0%;
+  --world-top: color-mix(
+    in srgb,
+    var(--night-sky) calc(100% - var(--p)),
+    var(--ocean-light) var(--p)
+  );
+  --world-middle: color-mix(
+    in srgb,
+    var(--aurora-teal) calc(100% - var(--p)),
+    var(--ocean-mid) var(--p)
+  );
+  --world-bottom: color-mix(
+    in srgb,
+    var(--deep-sea) calc(100% - var(--p)),
+    var(--ocean-near) var(--p)
+  );
+  --font-heading: "Mali", sans-serif;
+  --font-body: "Mali", sans-serif;
   font-family: var(--font-body);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -54,7 +70,7 @@
 html {
   min-width: 320px;
   overflow-x: clip;
-  background: var(--deep-sea);
+  background: transparent;
 }
 
 html.lenis,
@@ -82,7 +98,7 @@ body {
   min-width: 320px;
   min-height: 100svh;
   margin: 0;
-  background: var(--deep-sea);
+  background: transparent;
   color: var(--paper);
   font-family: var(--font-body);
 }
@@ -102,6 +118,7 @@ main:focus-visible {
 .page-shell {
   position: relative;
   min-height: 100svh;
+  overflow-x: clip;
   isolation: isolate;
 }
 
@@ -110,27 +127,22 @@ main:focus-visible {
   z-index: -1;
   inset: 0;
   overflow: hidden;
+  background-color: var(--deep-sea);
+  background: linear-gradient(
+    180deg,
+    var(--world-top),
+    var(--world-middle) 56%,
+    var(--world-bottom)
+  );
   pointer-events: none;
 }
 
-.world-background__layer {
-  position: absolute;
+.actors-layer {
+  position: fixed;
+  z-index: 1;
   inset: 0;
-  display: block;
-  opacity: 0;
-}
-
-.world-background__layer--sky {
-  opacity: 1;
-  background: linear-gradient(180deg, var(--night-sky), var(--aurora-teal) 56%, var(--deep-sea));
-}
-
-.world-background__layer--aurora {
-  background: linear-gradient(180deg, var(--night-sky), var(--aurora-teal) 58%, var(--deep-sea));
-}
-
-.world-background__layer--sea {
-  background: linear-gradient(180deg, var(--aurora-teal), var(--deep-sea) 76%);
+  overflow: visible;
+  pointer-events: none;
 }
 
 .skip-link {
@@ -151,17 +163,14 @@ main:focus-visible {
 
 .story {
   position: relative;
-  z-index: 2;
 }
 
 .story-section {
   position: relative;
-  isolation: isolate;
   display: grid;
   width: 100%;
   min-height: 100svh;
   place-items: center;
-  overflow: clip;
   padding: max(104px, calc(74px + env(safe-area-inset-top))) 24px
     max(76px, calc(56px + env(safe-area-inset-bottom)));
 }
@@ -319,8 +328,16 @@ main:focus-visible {
 .scene-art {
   position: absolute;
   z-index: 0;
-  inset: 0;
-  overflow: hidden;
+  inset: -18svh 0;
+  overflow: visible;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 18%,
+    #000 82%,
+    transparent
+  );
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
   pointer-events: none;
 }
 
@@ -694,7 +711,7 @@ main:focus-visible {
   position: absolute;
   z-index: 0;
   inset: 0;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -964,22 +981,23 @@ main:focus-visible {
   left: 9%;
 }
 
-.scene--snow .scene-art__layer--far {
-  opacity: 0.78;
+.particle-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
-.scene--dive .scene-art {
-  top: 8%;
+.scene--snow .scene-art__layer--far {
+  opacity: 0.78;
 }
 
 .memory-current {
   stroke: var(--jelly-glow);
   stroke-width: 3;
   stroke-linecap: round;
-}
-
-.scene--storm .scene-art {
-  top: 3%;
 }
 
 .christmas-lights {

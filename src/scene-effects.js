@@ -157,8 +157,8 @@ function animateTextLines(section, conditions) {
         ease: "none",
         scrollTrigger: {
           trigger: line,
-          start: "top 88%",
-          end: "top 61%",
+          start: "top 96%",
+          end: "top 76%",
           scrub: 1,
           invalidateOnRefresh: true
         }
@@ -583,8 +583,8 @@ function mountLikes(section) {
           ease: "none",
           scrollTrigger: {
             trigger: item,
-            start: "top 88%",
-            end: "top 61%",
+            start: "top 96%",
+            end: "top 76%",
             scrub: 1
           }
         }
@@ -641,7 +641,7 @@ function mountGallery(section, conditions) {
 
     animateDepth(section, layers, media, 0.2);
     gsap.set(cards, { opacity: 0 });
-    gsap.set(caption, { opacity: 0 });
+    gsap.set(caption, { opacity: 1 });
     const timeline = gsap.timeline({
       scrollTrigger: {
         trigger: section,
@@ -711,7 +711,6 @@ function mountGallery(section, conditions) {
         start + 0.7
       );
     });
-    timeline.to(caption, { opacity: 1, duration: 0.3, ease: "none" }, cards.length - 0.55);
     const glow = gallery.querySelector(".gallery-glow");
     timeline.fromTo(
       glow,
@@ -802,7 +801,7 @@ function createGiftBox(className = "gift-box__decoration") {
   return { box, lid, ribbon, bow };
 }
 
-function mountSanta(section) {
+function mountSanta(section, actorsLayer) {
   const { art, layers } = createSceneArt(section, "santa");
   addCircle(
     layers[0],
@@ -822,12 +821,21 @@ function mountSanta(section) {
   );
   const sleigh = createSantaSleigh();
   const { box: fallingGift } = createGiftBox("gift-box__decoration gift-box__falling");
-  art.append(sleigh, fallingGift);
+  art.append(sleigh);
+  actorsLayer.append(fallingGift);
   const clean = withSceneMedia(section, (conditions) => {
     animateTextLines(section, conditions);
     if (conditions.reducedMotion) {
-      gsap.set([sleigh, fallingGift], { opacity: 1 });
-      return;
+      gsap.set(sleigh, { opacity: 1 });
+      gsap.set(fallingGift, { opacity: 0 });
+      const giftVisibility = ScrollTrigger.create({
+        trigger: section,
+        start: "top bottom",
+        end: "bottom top",
+        onToggle: (self) => gsap.set(fallingGift, { opacity: self.isActive ? 1 : 0 }),
+        onRefresh: (self) => gsap.set(fallingGift, { opacity: self.isActive ? 1 : 0 })
+      });
+      return () => giftVisibility.kill();
     }
     animateDepth(section, layers, conditions, 0.55);
     const flight = gsap.timeline({
@@ -891,6 +899,7 @@ function mountSanta(section) {
   return () => {
     clean();
     art.remove();
+    fallingGift.remove();
   };
 }
 
@@ -1334,7 +1343,7 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
   };
 }
 
-function mountSceneEffects(sections, reducedMotionQuery, travellingStar) {
+function mountSceneEffects(sections, reducedMotionQuery, travellingStar, actorsLayer) {
   const scenesByName = new Map(
     sections.map((section) => [section.dataset.scene, section])
   );
@@ -1366,7 +1375,7 @@ function mountSceneEffects(sections, reducedMotionQuery, travellingStar) {
   cleanups.push(mountGallery(gallery));
 
   const santa = find("ซานต้า");
-  cleanups.push(mountSanta(santa));
+  cleanups.push(mountSanta(santa, actorsLayer));
 
   const finaleData = content.sections.find((scene) => scene.choices?.length);
   if (!finaleData) {
@@ -1407,6 +1416,6 @@ export function getSceneEffectKind(sceneName) {
   return effectsBySceneName.get(sceneName)?.kind ?? null;
 }
 
-export function animateStoryScenes(sections, reducedMotionQuery, travellingStar) {
-  return mountSceneEffects(sections, reducedMotionQuery, travellingStar);
+export function animateStoryScenes(sections, reducedMotionQuery, travellingStar, actorsLayer) {
+  return mountSceneEffects(sections, reducedMotionQuery, travellingStar, actorsLayer);
 }

@@ -44,12 +44,9 @@ page.className = "page-shell";
 const worldBackground = document.createElement("div");
 worldBackground.className = "world-background";
 worldBackground.setAttribute("aria-hidden", "true");
-const backgroundLayers = ["sky", "aurora", "sea"].map((layerName) => {
-  const layer = document.createElement("span");
-  layer.className = `world-background__layer world-background__layer--${layerName}`;
-  worldBackground.append(layer);
-  return layer;
-});
+const actorsLayer = document.createElement("div");
+actorsLayer.className = "actors-layer";
+actorsLayer.setAttribute("aria-hidden", "true");
 
 const skipLink = document.createElement("a");
 skipLink.className = "skip-link";
@@ -195,7 +192,15 @@ if (answerButtons.length !== 2) {
   throw new Error("The final question must have exactly two answer buttons.");
 }
 
-page.append(worldBackground, skipLink, story, opening, christmasLights, travellingStar);
+page.append(
+  worldBackground,
+  skipLink,
+  story,
+  actorsLayer,
+  opening,
+  christmasLights,
+  travellingStar
+);
 app.append(page);
 if ("scrollRestoration" in window.history) {
   window.history.scrollRestoration = "manual";
@@ -398,7 +403,8 @@ const cleanupCallbacks = mountedSections.map((mounted) => mounted.cleanup);
 const storyEffects = animateStoryScenes(
   mountedSections.map((mounted) => mounted.element),
   reducedMotionQuery,
-  travellingStar
+  travellingStar,
+  actorsLayer
 );
 cleanupCallbacks.push(() => storyEffects.cleanup());
 let lightTween = null;
@@ -438,49 +444,8 @@ cleanupCallbacks.push(() => {
   lightTween?.kill();
 });
 
-const particleLayer = createParticleLayer();
+const particleLayer = createParticleLayer(actorsLayer);
 cleanupCallbacks.push(() => particleLayer.destroy());
-
-const backgroundMedia = gsap.matchMedia();
-backgroundMedia.add(
-  { reducedMotion: "(prefers-reduced-motion: reduce)" },
-  (context) => {
-    if (context.conditions.reducedMotion) {
-      gsap.set(backgroundLayers, { opacity: 0 });
-      gsap.set(backgroundLayers[0], { opacity: 1 });
-      return;
-    }
-    const timeline = gsap.timeline({
-      scrollTrigger: {
-        trigger: story,
-        start: 0,
-        end: () => ScrollTrigger.maxScroll(window),
-        scrub: 1,
-        invalidateOnRefresh: true
-      }
-    });
-    timeline
-      .fromTo(
-        backgroundLayers[1],
-        { opacity: 0 },
-        { opacity: 1, duration: 0.62, ease: "none" },
-        0.12
-      )
-      .to(backgroundLayers[0], { opacity: 0, duration: 0.52, ease: "none" }, 0.22)
-      .fromTo(
-        backgroundLayers[2],
-        { opacity: 0 },
-        { opacity: 1, duration: 0.46, ease: "none" },
-        0.58
-      )
-      .to(backgroundLayers[1], { opacity: 0, duration: 0.5, ease: "none" }, 0.68);
-    return () => {
-      timeline.scrollTrigger?.kill();
-      timeline.kill();
-    };
-  }
-);
-cleanupCallbacks.push(() => backgroundMedia.revert());
 
 const diveSection = mountedSections.find(
   (mounted) => mounted.element.dataset.scene === "ดำลงทะเล"
@@ -488,16 +453,47 @@ const diveSection = mountedSections.find(
 if (!diveSection) {
   throw new Error('Cannot find the "ดำลงทะเล" scene for the particle transition.');
 }
+const santaSection = mountedSections.find(
+  (mounted) => mounted.element.dataset.scene === "ซานต้า"
+)?.element;
+if (!santaSection) {
+  throw new Error('Cannot find the "ซานต้า" scene for the snow return.');
+}
+
+const skySceneNames = new Set([
+  "คืนหิมะตก",
+  "ซานต้า",
+  questionData.heading
+]);
 
 function updateScrollDecorations(trigger) {
   const diveStart = diveSection.getBoundingClientRect().top + window.scrollY;
   const transitionStart = diveStart - window.innerHeight * 0.18;
   const transitionLength = Math.max(window.innerHeight * 1.05, 1);
-  const bubbleProgress = Math.min(
+  const snowToSea = Math.min(
     1,
     Math.max(0, (window.scrollY - transitionStart) / transitionLength)
   );
+  const santaStart = santaSection.getBoundingClientRect().top + window.scrollY;
+  const seaToSnowStart = santaStart - window.innerHeight * 0.18;
+  const seaToSnowLength = Math.max(window.innerHeight * 0.82, 1);
+  const seaToSnow = 1 - Math.min(
+    1,
+    Math.max(0, (window.scrollY - seaToSnowStart) / seaToSnowLength)
+  );
+  const bubbleProgress = window.scrollY < seaToSnowStart ? snowToSea : seaToSnow;
   particleLayer.setProgress(bubbleProgress);
+  document.documentElement.style.setProperty("--p", `${trigger.progress * 100}%`);
+
+  const viewportCenter = window.innerHeight / 2;
+  const activeScene = mountedSections.find((mounted) => {
+    const bounds = mounted.element.getBoundingClientRect();
+    return bounds.top <= viewportCenter && bounds.bottom >= viewportCenter;
+  });
+  particleLayer.setMeteorActive(
+    skySceneNames.has(activeScene?.element.dataset.scene)
+  );
+
   if (!reducedMotionQuery.matches && !starHasMetJellyfish) {
     setStarY(trigger.progress * Math.max(0, window.innerHeight - 128));
   }

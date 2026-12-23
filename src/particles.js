@@ -16,9 +16,39 @@ export function getParticleMotion(progress) {
   };
 }
 
-export function createParticleLayer() {
+const snowDepths = [
+  { radius: [1, 1.5], speed: [0.3, 0.55], maxDrift: 0.18, sway: 0.12, opacity: 0.44 },
+  { radius: [2.5, 3], speed: [0.55, 0.85], maxDrift: 0.32, sway: 0.2, opacity: 0.68 },
+  { radius: [4, 4.5], speed: [0.85, 1.25], maxDrift: 0.52, sway: 0.32, opacity: 0.9 }
+];
+
+export function createSnowflake(depth, random = Math.random) {
+  const layer = snowDepths[depth];
+  if (!layer) {
+    throw new RangeError("Snowflake depth must be between 0 and 2.");
+  }
+
+  return {
+    depth,
+    snowRadius: layer.radius[0] + random() * (layer.radius[1] - layer.radius[0]),
+    speed: layer.speed[0] + random() * (layer.speed[1] - layer.speed[0]),
+    horizontalDrift: (random() - 0.5) * layer.maxDrift,
+    sway: random() * layer.sway,
+    phase: random() * Math.PI * 2,
+    opacity: layer.opacity
+  };
+}
+
+export function createParticleLayer(actorsLayer) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return { setProgress() {}, destroy() {} };
+    return {
+      setProgress() {},
+      setMeteorActive() {},
+      destroy() {}
+    };
+  }
+  if (!actorsLayer) {
+    throw new Error("The particle layer requires a fixed actors container.");
   }
 
   const canvas = document.createElement("canvas");
@@ -31,7 +61,7 @@ export function createParticleLayer() {
     throw new Error("A 2D canvas context is required for the particle layer.");
   }
 
-  document.body.append(canvas);
+  actorsLayer.append(canvas);
 
   const snowColor = getComputedStyle(document.documentElement)
     .getPropertyValue("--snow-color")
@@ -39,10 +69,16 @@ export function createParticleLayer() {
   const bubbleColor = getComputedStyle(document.documentElement)
     .getPropertyValue("--bubble-color")
     .trim();
+  const meteorColor = getComputedStyle(document.documentElement)
+    .getPropertyValue("--candle-gold")
+    .trim();
   let width = 0;
   let height = 0;
   let progress = 0;
   let particles = [];
+  const meteors = [];
+  let meteorActive = false;
+  let nextMeteorAt = 0;
   let frameId = null;
   let destroyed = false;
 
@@ -58,13 +94,15 @@ export function createParticleLayer() {
 
     const count = particleCountForWidth(width);
     if (particles.length !== count) {
-      particles = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        speed: 0.25 + Math.random() * 0.8,
-        snowRadius: 1 + Math.random() * 1.6,
-        bubbleRadius: 2.5 + Math.random() * 2.5
-      }));
+      particles = Array.from({ length: count }, () => {
+        const depth = Math.floor(Math.random() * snowDepths.length);
+        return {
+          ...createSnowflake(depth),
+          x: Math.random() * width,
+          y: Math.random() * height,
+          bubbleRadius: 2.5 + Math.random() * 2.5
+        };
+      });
     } else if (previousWidth > 0 && previousHeight > 0) {
       for (const particle of particles) {
         particle.x *= width / previousWidth;
@@ -73,7 +111,48 @@ export function createParticleLayer() {
     }
   }
 
-  function draw() {
+  function drawMeteors(now) {
+    if (!meteorActive) {
+      meteors.length = 0;
+      nextMeteorAt = 0;
+      return;
+    }
+
+    if (now >= nextMeteorAt) {
+      if (meteors.length < 2) {
+        meteors.push({
+          x: width * (0.24 + Math.random() * 0.82),
+          y: Math.random() * height * 0.44,
+          length: 48 + Math.random() * 78,
+          duration: 760 + Math.random() * 780,
+          startedAt: now
+        });
+      }
+      nextMeteorAt = now + 950 + Math.random() * 1400;
+    }
+
+    for (let index = meteors.length - 1; index >= 0; index -= 1) {
+      const meteor = meteors[index];
+      const progress = (now - meteor.startedAt) / meteor.duration;
+      if (progress >= 1) {
+        meteors.splice(index, 1);
+        continue;
+      }
+
+      const travel = meteor.length * progress;
+      const headX = meteor.x + travel;
+      const headY = meteor.y + travel * 0.62;
+      context.beginPath();
+      context.moveTo(headX, headY);
+      context.lineTo(headX - meteor.length, headY - meteor.length * 0.62);
+      context.strokeStyle = meteorColor;
+      context.lineWidth = 1.5;
+      context.globalAlpha = Math.sin(progress * Math.PI) * 0.84;
+      context.stroke();
+    }
+  }
+
+  function draw(now = performance.now()) {
     if (destroyed || document.hidden) {
       frameId = null;
       return;
@@ -87,17 +166,25 @@ export function createParticleLayer() {
         particle.snowRadius +
         (particle.bubbleRadius - particle.snowRadius) * bubbleMix;
       particle.y += particle.speed * verticalDirection;
+      particle.x +=
+        particle.horizontalDrift +
+        Math.sin(now * 0.001 + particle.phase) * particle.sway;
 
       if (verticalDirection > 0 && particle.y > height + radius) {
         particle.y = -radius;
       } else if (verticalDirection < 0 && particle.y < -radius) {
         particle.y = height + radius;
       }
+      if (particle.x > width + radius) {
+        particle.x = -radius;
+      } else if (particle.x < -radius) {
+        particle.x = width + radius;
+      }
 
       context.beginPath();
       context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
       context.fillStyle = snowColor;
-      context.globalAlpha = 1 - bubbleMix;
+      context.globalAlpha = particle.opacity * (1 - bubbleMix);
       context.fill();
 
       if (bubbleMix > 0) {
@@ -108,6 +195,7 @@ export function createParticleLayer() {
       }
     }
 
+    drawMeteors(now);
     context.globalAlpha = 1;
     frameId = window.requestAnimationFrame(draw);
   }
@@ -166,6 +254,14 @@ export function createParticleLayer() {
   return {
     setProgress(value) {
       progress = clampProgress(value);
+    },
+    setMeteorActive(value) {
+      if (meteorActive === Boolean(value)) {
+        return;
+      }
+      meteorActive = Boolean(value);
+      meteors.length = 0;
+      nextMeteorAt = meteorActive ? performance.now() + 300 : 0;
     },
     destroy
   };
