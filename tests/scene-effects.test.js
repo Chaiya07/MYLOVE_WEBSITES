@@ -21,7 +21,8 @@ test("story effects are selected by scene name and adjacent scenes differ", () =
       "สิ่งที่ผมชอบในตัวเธอ",
       "แกลเลอรี",
       "ซานต้า",
-      "เปิดกล่อง"
+      "เปิดกล่อง",
+      "มีโช เป็นแฟนกับผมนะ"
     ]
   );
 

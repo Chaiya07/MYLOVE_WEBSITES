@@ -41,6 +41,16 @@ const app = document.querySelector("#app");
 const page = document.createElement("div");
 page.className = "page-shell";
 
+const worldBackground = document.createElement("div");
+worldBackground.className = "world-background";
+worldBackground.setAttribute("aria-hidden", "true");
+const backgroundLayers = ["sky", "aurora", "sea"].map((layerName) => {
+  const layer = document.createElement("span");
+  layer.className = `world-background__layer world-background__layer--${layerName}`;
+  worldBackground.append(layer);
+  return layer;
+});
+
 const skipLink = document.createElement("a");
 skipLink.className = "skip-link";
 skipLink.href = "#story";
@@ -67,7 +77,10 @@ starShape.setAttribute(
   "d",
   "M12 1.5 14.9 8.4 22.3 9 16.7 13.8 18.4 21 12 17.2 5.6 21 7.3 13.8 1.7 9 9.1 8.4Z"
 );
-travellingStar.append(starShape);
+const starTrail = document.createElementNS(svgNamespace, "path");
+starTrail.classList.add("travelling-star__trail");
+starTrail.setAttribute("d", "M8 18C5 21 3 21 1.5 20M8 14C5 16 3 16 1.5 15");
+travellingStar.append(starTrail, starShape);
 const setStarY = gsap.quickSetter(travellingStar, "y", "px");
 
 const opening = document.createElement("div");
@@ -78,13 +91,48 @@ opening.setAttribute("aria-modal", "true");
 const openingPanel = document.createElement("div");
 openingPanel.className = "opening-panel";
 
-const envelopeIcon = document.createElementNS(svgNamespace, "svg");
-envelopeIcon.classList.add("envelope-icon");
-envelopeIcon.setAttribute("viewBox", "0 0 24 18");
-envelopeIcon.setAttribute("aria-hidden", "true");
-const envelopeShape = document.createElementNS(svgNamespace, "path");
-envelopeShape.setAttribute("d", "M2 2h20v14H2zM2 3l10 8 10-8");
-envelopeIcon.append(envelopeShape);
+const envelopeStage = document.createElement("div");
+envelopeStage.className = "envelope-stage";
+envelopeStage.setAttribute("aria-hidden", "true");
+const envelopeGlow = document.createElement("span");
+envelopeGlow.className = "envelope-glow";
+const envelopeArt = document.createElementNS(svgNamespace, "svg");
+envelopeArt.classList.add("envelope-art");
+envelopeArt.setAttribute("viewBox", "0 0 360 260");
+envelopeArt.setAttribute("focusable", "false");
+const envelopeLetter = document.createElementNS(svgNamespace, "rect");
+envelopeLetter.classList.add("envelope-art__letter");
+envelopeLetter.setAttribute("x", "78");
+envelopeLetter.setAttribute("y", "46");
+envelopeLetter.setAttribute("width", "204");
+envelopeLetter.setAttribute("height", "166");
+envelopeLetter.setAttribute("rx", "8");
+const letterLines = document.createElementNS(svgNamespace, "path");
+letterLines.classList.add("envelope-art__lines");
+letterLines.setAttribute("d", "M115 102h130M115 127h130M115 152h88");
+const envelopeBody = document.createElementNS(svgNamespace, "path");
+envelopeBody.classList.add("envelope-art__body");
+envelopeBody.setAttribute("d", "M34 108 180 209l146-101v112a16 16 0 0 1-16 16H50a16 16 0 0 1-16-16Z");
+const envelopeFlap = document.createElementNS(svgNamespace, "path");
+envelopeFlap.classList.add("envelope-art__flap");
+envelopeFlap.setAttribute("d", "M34 108 180 20l146 88-146 101Z");
+const envelopeSeal = document.createElementNS(svgNamespace, "circle");
+envelopeSeal.classList.add("envelope-art__seal");
+envelopeSeal.setAttribute("cx", "180");
+envelopeSeal.setAttribute("cy", "126");
+envelopeSeal.setAttribute("r", "22");
+const sealStar = document.createElementNS(svgNamespace, "path");
+sealStar.classList.add("envelope-art__seal-star");
+sealStar.setAttribute("d", "m180 111 4.5 10.5 11.5 1-8.7 7.4 2.5 11.2-9.8-6-9.8 6 2.5-11.2-8.7-7.4 11.5-1Z");
+envelopeArt.append(
+  envelopeLetter,
+  letterLines,
+  envelopeBody,
+  envelopeFlap,
+  envelopeSeal,
+  sealStar
+);
+envelopeStage.append(envelopeGlow, envelopeArt);
 
 const openingHeading = document.createElement("h1");
 openingHeading.className = "opening-heading";
@@ -102,7 +150,7 @@ beginButton.className = "control-button begin-button";
 beginButton.type = "button";
 beginButton.textContent = content.ui.begin;
 
-openingPanel.append(envelopeIcon, openingHeading, openingAddress, beginButton);
+openingPanel.append(envelopeStage, openingHeading, openingAddress, beginButton);
 
 const controls = document.createElement("div");
 controls.className = "site-controls";
@@ -147,8 +195,12 @@ if (answerButtons.length !== 2) {
   throw new Error("The final question must have exactly two answer buttons.");
 }
 
-page.append(skipLink, story, opening, christmasLights, travellingStar);
+page.append(worldBackground, skipLink, story, opening, christmasLights, travellingStar);
 app.append(page);
+if ("scrollRestoration" in window.history) {
+  window.history.scrollRestoration = "manual";
+}
+window.scrollTo(0, 0);
 
 const audio = new Audio(content.audio.source);
 audio.loop = true;
@@ -158,6 +210,8 @@ audio.volume = content.audio.volume;
 let audioStarted = false;
 let isMuted = false;
 let starHasMetJellyfish = false;
+let openingStarted = false;
+let openingTimeline = null;
 
 function showAudioError() {
   audioStatus.textContent = content.ui.audioError;
@@ -175,13 +229,75 @@ function playAudio() {
 }
 
 function handleBegin() {
+  if (openingStarted) {
+    return;
+  }
+  openingStarted = true;
+  beginButton.disabled = true;
+  resetScrollPosition();
   page.append(controls);
-  opening.hidden = true;
-  story.inert = false;
-  story.focus();
   playAudio();
-}
 
+  function finishOpening() {
+    openingTimeline = null;
+    opening.hidden = true;
+    opening.style.clipPath = "";
+    story.inert = false;
+    story.focus();
+    ScrollTrigger.refresh();
+  }
+
+  if (reducedMotionQuery.matches) {
+    openingTimeline = gsap.to(opening, {
+      opacity: 0,
+      duration: 0.2,
+      onComplete: finishOpening
+    });
+    return;
+  }
+
+  openingTimeline = gsap.timeline({ onComplete: finishOpening });
+  openingTimeline
+    .to(envelopeSeal, {
+      scale: 0.72,
+      rotation: 18,
+      transformOrigin: "center",
+      duration: 0.28,
+      ease: "power2.in"
+    })
+    .to(
+      envelopeFlap,
+      {
+        rotationX: -165,
+        transformOrigin: "50% 0%",
+        duration: 0.58,
+        ease: "power2.inOut"
+      },
+      "-=0.08"
+    )
+    .to(
+      envelopeLetter,
+      { y: -74, rotation: -2, duration: 0.72, ease: "power2.out" },
+      "-=0.05"
+    )
+    .to(
+      letterLines,
+      { y: -74, opacity: 0.15, duration: 0.72, ease: "power2.out" },
+      "<"
+    )
+    .to(
+      envelopeGlow,
+      { scale: 5.5, opacity: 0.9, duration: 0.9, ease: "power2.in" },
+      "-=0.22"
+    )
+    .to(opening, {
+      clipPath: "circle(0vmax at 50% 53%)",
+      duration: 1.05,
+      ease: "power2.inOut"
+    });
+
+  return;
+}
 function handleMuteToggle() {
   isMuted = !isMuted;
   audio.muted = isMuted;
@@ -233,6 +349,12 @@ function handleStoryChoice(event) {
   } else {
     starHasMetJellyfish = false;
     storyEffects.cancelYesCelebration();
+    const maxScroll = ScrollTrigger.maxScroll(window);
+    setStarY(
+      maxScroll > 0
+        ? (window.scrollY / maxScroll) * Math.max(0, window.innerHeight - 128)
+        : 0
+    );
     copyButton.hidden = true;
     copyStatus.textContent = "";
   }
@@ -257,8 +379,6 @@ function handleCopyAction(event) {
     .then(() => navigator.clipboard.writeText(button.dataset.copyText))
     .then(
       () => {
-        button.textContent = content.ui.copied;
-        button.setAttribute("aria-label", content.ui.copied);
         status.textContent = content.ui.copied;
       },
       () => {
@@ -296,6 +416,16 @@ function handleDecorativeMotionChange(event) {
   if (event.matches) {
     lightTween?.kill();
     gsap.set(lightBulbs, { opacity: 1 });
+    if (openingStarted && !opening.hidden) {
+      openingTimeline?.kill();
+      openingTimeline = null;
+      opening.hidden = true;
+      opening.style.opacity = "";
+      opening.style.clipPath = "";
+      story.inert = false;
+      story.focus();
+      ScrollTrigger.refresh();
+    }
     if (!starHasMetJellyfish) {
       setStarY(0);
     }
@@ -311,8 +441,63 @@ cleanupCallbacks.push(() => {
 const particleLayer = createParticleLayer();
 cleanupCallbacks.push(() => particleLayer.destroy());
 
+const backgroundMedia = gsap.matchMedia();
+backgroundMedia.add(
+  { reducedMotion: "(prefers-reduced-motion: reduce)" },
+  (context) => {
+    if (context.conditions.reducedMotion) {
+      gsap.set(backgroundLayers, { opacity: 0 });
+      gsap.set(backgroundLayers[0], { opacity: 1 });
+      return;
+    }
+    const timeline = gsap.timeline({
+      scrollTrigger: {
+        trigger: story,
+        start: 0,
+        end: () => ScrollTrigger.maxScroll(window),
+        scrub: 1,
+        invalidateOnRefresh: true
+      }
+    });
+    timeline
+      .fromTo(
+        backgroundLayers[1],
+        { opacity: 0 },
+        { opacity: 1, duration: 0.62, ease: "none" },
+        0.12
+      )
+      .to(backgroundLayers[0], { opacity: 0, duration: 0.52, ease: "none" }, 0.22)
+      .fromTo(
+        backgroundLayers[2],
+        { opacity: 0 },
+        { opacity: 1, duration: 0.46, ease: "none" },
+        0.58
+      )
+      .to(backgroundLayers[1], { opacity: 0, duration: 0.5, ease: "none" }, 0.68);
+    return () => {
+      timeline.scrollTrigger?.kill();
+      timeline.kill();
+    };
+  }
+);
+cleanupCallbacks.push(() => backgroundMedia.revert());
+
+const diveSection = mountedSections.find(
+  (mounted) => mounted.element.dataset.scene === "ดำลงทะเล"
+)?.element;
+if (!diveSection) {
+  throw new Error('Cannot find the "ดำลงทะเล" scene for the particle transition.');
+}
+
 function updateScrollDecorations(trigger) {
-  particleLayer.setProgress(trigger.progress);
+  const diveStart = diveSection.getBoundingClientRect().top + window.scrollY;
+  const transitionStart = diveStart - window.innerHeight * 0.18;
+  const transitionLength = Math.max(window.innerHeight * 1.05, 1);
+  const bubbleProgress = Math.min(
+    1,
+    Math.max(0, (window.scrollY - transitionStart) / transitionLength)
+  );
+  particleLayer.setProgress(bubbleProgress);
   if (!reducedMotionQuery.matches && !starHasMetJellyfish) {
     setStarY(trigger.progress * Math.max(0, window.innerHeight - 128));
   }
@@ -366,6 +551,20 @@ cleanupCallbacks.push(() => {
   stopLenis();
 });
 
+function resetScrollPosition() {
+  if (lenis) {
+    lenis.scrollTo(0, { immediate: true });
+  } else {
+    window.scrollTo(0, 0);
+  }
+  ScrollTrigger.update();
+}
+
+window.addEventListener("pageshow", resetScrollPosition, { once: true });
+cleanupCallbacks.push(() => {
+  window.removeEventListener("pageshow", resetScrollPosition);
+});
+
 ScrollTrigger.refresh();
 
 let cleanedUp = false;
@@ -380,6 +579,7 @@ function screenCleanup() {
   story.removeEventListener("click", handleStoryChoice);
   story.removeEventListener("click", handleCopyAction);
   audio.pause();
+  openingTimeline?.kill();
   for (const callback of cleanupCallbacks) {
     callback();
   }

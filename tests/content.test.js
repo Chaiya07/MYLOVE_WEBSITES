@@ -26,12 +26,20 @@ test("story content contains nine scenes and no placeholder copy", () => {
 test("gallery image paths point to available files in public", () => {
   const gallery = content.sections.find((section) => section.heading === "แกลเลอรี");
 
-  assert.equal(gallery.gallery.length, 5);
+  assert.equal(gallery.gallery.length, 4);
+  assert.equal(gallery.gallery[3].src, "/images/ดาวน์โหลด.webp");
   for (const image of gallery.gallery) {
     assert.equal(
       existsSync(resolve(process.cwd(), "public", image.src.slice(1))),
       true,
       `${image.src} should exist`
+    );
+  }
+  for (const photo of content.sections[8].endingPhotos) {
+    assert.equal(
+      existsSync(resolve(process.cwd(), "public", photo.src.slice(1))),
+      true,
+      `${photo.src} should exist`
     );
   }
 });

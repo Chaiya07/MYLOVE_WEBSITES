@@ -2,6 +2,7 @@ export function createSection(data, index) {
   const section = document.createElement("section");
   section.className = "story-section";
   section.id = data.id;
+  section.dataset.scene = data.heading;
   section.setAttribute("aria-labelledby", `${data.id}-heading`);
 
   const content = document.createElement("div");
@@ -21,7 +22,9 @@ export function createSection(data, index) {
       : [];
   for (const text of paragraphs) {
     const paragraph = document.createElement("p");
-    paragraph.className = "section__text";
+    paragraph.className = data.gallery?.length
+      ? "section__text gallery-caption"
+      : "section__text";
     paragraph.textContent = text;
     content.append(paragraph);
   }
@@ -29,9 +32,14 @@ export function createSection(data, index) {
   if (data.items?.length) {
     const list = document.createElement("ul");
     list.className = "section__list";
-    for (const text of data.items) {
+    for (const [itemIndex, text] of data.items.entries()) {
       const item = document.createElement("li");
-      item.textContent = text;
+      item.className = "section__list-item";
+      item.dataset.itemIndex = String(itemIndex);
+      const itemText = document.createElement("span");
+      itemText.className = "section__list-text";
+      itemText.textContent = text;
+      item.append(itemText);
       list.append(item);
     }
     content.append(list);
@@ -56,18 +64,26 @@ export function createSection(data, index) {
     const gallery = document.createElement("div");
     gallery.className = "polaroid-gallery";
 
-    for (const photo of data.gallery) {
-      const card = document.createElement("button");
+    const glow = document.createElement("span");
+    glow.className = "gallery-glow";
+    glow.setAttribute("aria-hidden", "true");
+    gallery.append(glow);
+
+    for (const [photoIndex, photo] of data.gallery.entries()) {
+      const card = document.createElement("figure");
       card.className = "polaroid";
-      card.type = "button";
-      card.setAttribute("aria-label", photo.label);
-      card.setAttribute("aria-pressed", "false");
+      card.dataset.photoIndex = String(photoIndex);
+      card.setAttribute("aria-hidden", String(photoIndex !== 0));
 
       const inner = document.createElement("span");
       inner.className = "polaroid__inner";
 
       const front = document.createElement("span");
       front.className = "polaroid__face polaroid__front";
+
+      const tape = document.createElement("span");
+      tape.className = "polaroid__tape";
+      tape.setAttribute("aria-hidden", "true");
 
       const media = document.createElement("span");
       media.className = "polaroid__media";
@@ -79,9 +95,16 @@ export function createSection(data, index) {
       const image = document.createElement("img");
       image.className = "polaroid__image";
       image.alt = photo.alt;
-      image.loading = "lazy";
+      image.loading = photoIndex === 0 ? "eager" : "lazy";
       image.decoding = "async";
       image.addEventListener("load", () => {
+        const frame = image.closest(".polaroid");
+        if (frame && image.naturalWidth && image.naturalHeight) {
+          frame.style.setProperty(
+            "--frame-ratio",
+            String(image.naturalWidth / (image.naturalHeight + 42))
+          );
+        }
         placeholder.hidden = true;
         image.classList.add("is-loaded");
       });
@@ -92,13 +115,8 @@ export function createSection(data, index) {
       image.src = photo.src;
 
       media.append(placeholder, image);
-      front.append(media);
-
-      const back = document.createElement("span");
-      back.className = "polaroid__face polaroid__back";
-      back.setAttribute("aria-hidden", "true");
-
-      inner.append(front, back);
+      front.append(tape, media);
+      inner.append(front);
       card.append(inner);
       gallery.append(card);
     }

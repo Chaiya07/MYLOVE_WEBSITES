@@ -4,8 +4,13 @@ A mobile-first Vite site with nine story sections. The Thai story copy is kept
 in `src/content.js`. The opening envelope starts the optional background music;
 the mute control remains available after the story opens.
 
-Gallery images are loaded lazily from `public/images/`. Missing files show a
-soft placeholder until the assets are added.
+The visual journey moves from a moonlit winter forest into the deep sea, with
+art and motion tailored to each scene. The gallery and gift use scroll-pinned
+sequences on motion-enabled devices; reduced-motion preferences keep both
+usable without those animations.
+
+Gallery images are loaded as needed from `public/images/`, with the first image
+loaded eagerly. Missing files show a soft placeholder.
 
 ## Develop
 
