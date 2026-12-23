@@ -4,23 +4,126 @@ export const content = {
     volume: 0.35
   },
   ui: {
-    skipLink: "Skip to story",
-    openingHeading: "Christmas story",
-    openingPlaceholder: "Story text will be added here.",
-    begin: "Tap to begin",
-    mute: "Mute audio",
-    unmute: "Unmute audio",
-    audioError: "Music could not be started. Check that the audio file is available."
+    skipLink: "ข้ามไปยังเนื้อเรื่อง",
+    openingHeading: "ซอง",
+    openingAddress: "ถึงแอสโตรเฟล จากฟูล",
+    begin: "แตะเพื่อเปิด",
+    mute: "ปิดเสียง",
+    unmute: "เปิดเสียง",
+    audioError: "เปิดเพลงไม่สำเร็จ แต่ยังดูเรื่องราวต่อได้",
+    openGift: "เปิดกล่องของขวัญ",
+    giftOpened: "เปิดกล่องของขวัญแล้ว",
+    copyAction: "คัดลอกข้อความตกลง",
+    copied: "คัดลอกแล้ว",
+    copyError: "คัดลอกไม่สำเร็จ โปรดลองอีกครั้ง"
   },
   sections: [
-    { id: "section-1", heading: "Section 1", body: "Placeholder content for this section.", image: null },
-    { id: "section-2", heading: "Section 2", body: "Placeholder content for this section.", image: null },
-    { id: "section-3", heading: "Section 3", body: "Placeholder content for this section.", image: null },
-    { id: "section-4", heading: "Section 4", body: "Placeholder content for this section.", image: null },
-    { id: "section-5", heading: "Section 5", body: "Placeholder content for this section.", image: null },
-    { id: "section-6", heading: "Section 6", body: "Placeholder content for this section.", image: null },
-    { id: "section-7", heading: "Section 7", body: "Placeholder content for this section.", image: null },
-    { id: "section-8", heading: "Section 8", body: "Placeholder content for this section.", image: null },
-    { id: "section-9", heading: "Section 9", body: "Placeholder content for this section.", image: null }
+    {
+      id: "section-1",
+      heading: "คืนหิมะตก",
+      body: [
+        "ทุกคืนเธอเล่านิทานให้ผมฟัง",
+        "คืนนี้ถึงตาผมบ้างนะ หลับตาไม่ได้ เพราะต้องเลื่อนเอง"
+      ]
+    },
+    {
+      id: "section-2",
+      heading: "ดำลงทะเล",
+      body: [
+        "กาลครั้งหนึ่ง มีคนสองคนที่ยังไม่เคยเจอกัน",
+        "คนหนึ่งชื่อฟูล อีกคนชื่อแอสโตรเฟล",
+        "เริ่มจากตัวละครในโรลเพลย์ แล้วกลายเป็นคนจริง ๆ ที่ผมคิดถึงทุกวัน"
+      ]
+    },
+    {
+      id: "section-3",
+      heading: "คืนของเรา",
+      body: [
+        "นิทานก่อนนอน หนังที่ดูด้วยกัน เกมที่เล่นให้ดู รูปที่วาดให้กัน",
+        "เราอยู่คนละที่ แต่ผมไม่เคยรู้สึกว่าเธอไกล"
+      ]
+    },
+    {
+      id: "section-4",
+      heading: "วันที่ยาก",
+      body: [
+        "บางคืนคลื่นก็แรง ผมอาจหยุดคลื่นไม่ได้",
+        "แต่ผมรับสายได้เสมอเท่าที่ผมทำได้ และจะฟังจนเธอหายใจสบายขึ้น",
+        "แล้วเราก็ผ่าน 4 วันนรกมาได้ 5555"
+      ]
+    },
+    {
+      id: "section-5",
+      heading: "สิ่งที่ผมชอบในตัวเธอ",
+      items: [
+        "ใจดี คุยด้วยแล้วสบายใจ",
+        "น่ารัก ทั้งเสียง แก้มนุ่มนิ่ม และหมาแมวรอบตัว",
+        "เก่งมาก ทั้งภาษาอังกฤษ ญี่ปุ่น วาดรูป ร้องเพลง ประวัติศาสตร์คริสต์ และหาเงินเองได้",
+        "อดทนเก่ง มาได้ไกลขนาดนี้",
+        "ยอมรับผมทุกด้าน ทั้งตอนโรแมนติก ตอนอ่อนแอ และตอนเป็นผู้ใหญ่"
+      ]
+    },
+    {
+      id: "section-6",
+      heading: "แกลเลอรี",
+      body: ["เธออยากเป็นแมงกะพรุน ผมเลยวาดให้ก่อน"],
+      gallery: [
+        {
+          src: "/images/3d0e46e7-ce83-44ac-adce-c202d80ee0a3.webp",
+          alt: "ภาพถ่ายที่ 1",
+          label: "พลิกภาพถ่ายที่ 1"
+        },
+        {
+          src: "/images/901728316_1180830371172055_2207596746326371556_n.webp",
+          alt: "ภาพถ่ายที่ 2",
+          label: "พลิกภาพถ่ายที่ 2"
+        },
+        {
+          src: "/images/908136910_4095953894043582_7990600265691962645_n.webp",
+          alt: "ภาพถ่ายที่ 3",
+          label: "พลิกภาพถ่ายที่ 3"
+        },
+        {
+          src: "/images/919360789_1812669286689863_6519254482424895414_n.webp",
+          alt: "ภาพถ่ายที่ 4",
+          label: "พลิกภาพถ่ายที่ 4"
+        },
+        {
+          src: "/images/924802541_29287719154225487_2602175105747409820_n.webp",
+          alt: "ภาพถ่ายที่ 5",
+          label: "พลิกภาพถ่ายที่ 5"
+        }
+      ]
+    },
+    {
+      id: "section-7",
+      heading: "ซานต้า",
+      body: ["ซานต้าบอกว่ามีของขวัญหนึ่งกล่อง ส่งถึงแอสโตรเฟลเท่านั้น"]
+    },
+    {
+      id: "section-8",
+      heading: "เปิดกล่อง",
+      body: ["ผมรอจังหวะนี้มานาน"]
+    },
+    {
+      id: "section-9",
+      heading: "มีโช เป็นแฟนกับผมนะ",
+      choices: [
+        { response: "yes", label: "ตกลง" },
+        { response: "not-yet", label: "ขอคิดก่อนนะ" }
+      ],
+      responses: [
+        {
+          id: "yes",
+          text: "ที่รัก ในที่สุดเค้าก็ได้เรียกตัวเองแบบนี้แล้วนะ สุขสันต์วันคริสต์มาส"
+        },
+        {
+          id: "not-yet",
+          text: "ได้เลย ไม่ต้องรีบนะ คืนนี้ผมยังอยากฟังนิทานของเธอเหมือนเดิม"
+        }
+      ],
+      copyActionLabel: "คัดลอกข้อความตกลง",
+      copyText: "ตกลง ♡"
+    }
   ]
 };

@@ -1,7 +1,11 @@
 # Christmas Scrollytelling
 
-A mobile-first Vite site with nine placeholder sections. Story copy is kept in
-`src/content.js`; no story text has been written.
+A mobile-first Vite site with nine story sections. The Thai story copy is kept
+in `src/content.js`. The opening envelope starts the optional background music;
+the mute control remains available after the story opens.
+
+Gallery images are loaded lazily from `public/images/`. Missing files show a
+soft placeholder until the assets are added.
 
 ## Develop
 
@@ -15,9 +19,11 @@ production site in `dist/`.
 
 ## Audio
 
-Add the supplied music file at `public/audio/christmas.mp3`. Playback starts
-only after the opening button is pressed. The mute control remains available
-after the story opens.
+The optional background track is at `public/audio/christmas.mp3`. It is a soft
+instrumental piano track released under CC0; see
+`public/audio/ATTRIBUTION.txt`. Playback starts only after the opening button
+is pressed. The story remains usable if audio playback fails, and the mute
+control remains available after the story opens.
 
 ## Deploy to Vercel
 
