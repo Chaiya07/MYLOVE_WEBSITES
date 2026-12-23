@@ -5,7 +5,6 @@ export const content = {
   },
   ui: {
     skipLink: "ข้ามไปยังเนื้อเรื่อง",
-    openingHeading: "ซอง",
     openingAddress: "ถึงแอสโตรเฟล จากฟูล",
     begin: "แตะเพื่อเปิด",
     mute: "ปิดเสียง",
@@ -99,6 +98,7 @@ export const content = {
     {
       id: "section-9",
       heading: "มีโช เป็นแฟนกับผมนะ",
+      headingLines: ["มีโช", "เป็นแฟนกับผมนะ"],
       choices: [
         { response: "yes", label: "ตกลง" },
         { response: "not-yet", label: "ขอคิดก่อนนะ" }

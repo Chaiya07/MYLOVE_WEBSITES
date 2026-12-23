@@ -16,6 +16,16 @@ export function getParticleMotion(progress) {
   };
 }
 
+export function getParticleAppearance(bubbleProgress, petalProgress) {
+  const bubbleMix = clampProgress(bubbleProgress);
+  const petalMix = clampProgress(petalProgress);
+  return {
+    snowAlpha: (1 - bubbleMix) * (1 - petalMix),
+    bubbleAlpha: bubbleMix * (1 - petalMix),
+    petalAlpha: petalMix
+  };
+}
+
 const snowDepths = [
   { radius: [1, 1.5], speed: [0.3, 0.55], maxDrift: 0.18, sway: 0.12, opacity: 0.44 },
   { radius: [2.5, 3], speed: [0.55, 0.85], maxDrift: 0.32, sway: 0.2, opacity: 0.68 },
@@ -44,6 +54,8 @@ export function createParticleLayer(actorsLayer) {
     return {
       setProgress() {},
       setMeteorActive() {},
+      setSuction() {},
+      setSunriseProgress() {},
       destroy() {}
     };
   }
@@ -72,9 +84,14 @@ export function createParticleLayer(actorsLayer) {
   const meteorColor = getComputedStyle(document.documentElement)
     .getPropertyValue("--candle-gold")
     .trim();
+  const petalColor = getComputedStyle(document.documentElement)
+    .getPropertyValue("--sunrise-petal")
+    .trim();
   let width = 0;
   let height = 0;
   let progress = 0;
+  let sunriseProgress = 0;
+  let suctionPoint = null;
   let particles = [];
   const meteors = [];
   let meteorActive = false;
@@ -159,6 +176,7 @@ export function createParticleLayer(actorsLayer) {
     }
 
     const { bubbleMix, verticalDirection } = getParticleMotion(progress);
+    const appearance = getParticleAppearance(bubbleMix, sunriseProgress);
     context.clearRect(0, 0, width, height);
 
     for (const particle of particles) {
@@ -169,6 +187,10 @@ export function createParticleLayer(actorsLayer) {
       particle.x +=
         particle.horizontalDrift +
         Math.sin(now * 0.001 + particle.phase) * particle.sway;
+      if (suctionPoint) {
+        particle.x += (suctionPoint.x - particle.x) * 0.045;
+        particle.y += (suctionPoint.y - particle.y) * 0.045;
+      }
 
       if (verticalDirection > 0 && particle.y > height + radius) {
         particle.y = -radius;
@@ -184,14 +206,25 @@ export function createParticleLayer(actorsLayer) {
       context.beginPath();
       context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
       context.fillStyle = snowColor;
-      context.globalAlpha = particle.opacity * (1 - bubbleMix);
+      context.globalAlpha = particle.opacity * appearance.snowAlpha;
       context.fill();
 
-      if (bubbleMix > 0) {
+      if (appearance.bubbleAlpha > 0) {
         context.strokeStyle = bubbleColor;
         context.lineWidth = 1;
-        context.globalAlpha = bubbleMix * 0.8;
+        context.globalAlpha = appearance.bubbleAlpha * 0.8;
         context.stroke();
+      }
+      if (appearance.petalAlpha > 0) {
+        context.save();
+        context.translate(particle.x, particle.y);
+        context.rotate(now * 0.001 + particle.phase);
+        context.beginPath();
+        context.ellipse(0, 0, radius * 1.7, Math.max(1, radius * 0.68), 0, 0, Math.PI * 2);
+        context.fillStyle = petalColor;
+        context.globalAlpha = appearance.petalAlpha * particle.opacity;
+        context.fill();
+        context.restore();
       }
     }
 
@@ -262,6 +295,18 @@ export function createParticleLayer(actorsLayer) {
       meteorActive = Boolean(value);
       meteors.length = 0;
       nextMeteorAt = meteorActive ? performance.now() + 300 : 0;
+    },
+    setSuction(point) {
+      if (!point && suctionPoint) {
+        particles.forEach((particle) => {
+          particle.x = Math.random() * width;
+          particle.y = Math.random() * height;
+        });
+      }
+      suctionPoint = point;
+    },
+    setSunriseProgress(value) {
+      sunriseProgress = clampProgress(value);
     },
     destroy
   };

@@ -11,7 +11,17 @@ export function createSection(data, index) {
   const heading = document.createElement(index === 0 ? "h1" : "h2");
   heading.className = "section__heading";
   heading.id = `${data.id}-heading`;
-  heading.textContent = data.heading;
+  if (data.headingLines?.length) {
+    heading.setAttribute("aria-label", data.heading);
+    data.headingLines.forEach((line, lineIndex) => {
+      if (lineIndex > 0) {
+        heading.append(document.createElement("br"));
+      }
+      heading.append(document.createTextNode(line));
+    });
+  } else {
+    heading.textContent = data.heading;
+  }
 
   content.append(heading);
 

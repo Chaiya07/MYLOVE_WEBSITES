@@ -1121,7 +1121,7 @@ function mountFinale(finaleSection, travellingStar, reducedMotionQuery) {
   };
 }
 
-function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
+function mountGiftOpening(section, finaleSection, reducedMotionQuery, transition) {
   const { art: sceneArt, layers } = createSceneArt(section, "gift");
   addCircle(
     layers[0],
@@ -1159,39 +1159,28 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
     sparkle.setAttribute("aria-hidden", "true");
     return sparkle;
   });
-  art.append(glow, ...jellyfish, ...sparkles);
+  const rays = Array.from({ length: 8 }, () => {
+    const ray = document.createElement("span");
+    ray.className = "gift-opening__ray";
+    ray.setAttribute("aria-hidden", "true");
+    return ray;
+  });
+  art.append(glow, ...rays, ...jellyfish, ...sparkles);
   contentContainer.append(giftButton, art);
   gsap.set(glow, { scale: 0.78, opacity: 0.22 });
 
+  const questionContent = finaleSection.querySelector(".section__content");
   finaleSection.classList.add("finale-locked");
   finaleSection.inert = true;
   finaleSection.setAttribute("aria-hidden", "true");
   let opened = false;
   let timeline = null;
   let idleShake = null;
-  let questionTween = null;
-  let questionScrollTimeout = null;
 
-  function revealQuestion() {
+  function unlockQuestion() {
     finaleSection.classList.remove("finale-locked");
     finaleSection.inert = false;
     finaleSection.setAttribute("aria-hidden", "false");
-    if (reducedMotionQuery.matches) {
-      gsap.set(finaleSection.querySelector(".section__content"), {
-        clearProps: "opacity,transform"
-      });
-    } else {
-      questionTween = gsap.fromTo(
-        finaleSection.querySelector(".section__content"),
-        { y: 18, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.52, ease: "power2.out" }
-      );
-    }
-    questionScrollTimeout = window.setTimeout(() => {
-      questionScrollTimeout = null;
-      ScrollTrigger.refresh();
-      finaleSection.scrollIntoView({ block: "start", behavior: "auto" });
-    }, reducedMotionQuery.matches ? 0 : 540);
   }
 
   function finishOpeningWithoutMotion() {
@@ -1205,7 +1194,13 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
     gsap.set(glow, { scale: 1.4, opacity: 0.9 });
     gsap.set(jellyfish, { y: -112, opacity: 1 });
     gsap.set(sparkles, { y: -90, opacity: 1 });
-    revealQuestion();
+    gsap.set(rays, { opacity: 0 });
+    gsap.set(transition.transitionLight, { clearProps: "transform,opacity" });
+    transition.particleLayer.setSuction(null);
+    transition.activateSunriseWorld();
+    transition.getSunriseWorld().setStill(transition.particleLayer);
+    gsap.set(questionContent, { clearProps: "opacity,transform" });
+    unlockQuestion();
   }
 
   function handleGiftClick() {
@@ -1217,43 +1212,80 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
     idleShake?.kill();
     idleShake = null;
     giftButton.classList.add("is-open");
+    giftButton.disabled = true;
     giftButton.setAttribute("aria-pressed", "true");
     giftButton.setAttribute("aria-label", content.ui.giftOpened);
     if (reducedMotionQuery.matches) {
       finishOpeningWithoutMotion();
       return;
     }
+
+    const bounds = giftButton.getBoundingClientRect();
+    const sectionBounds = section.getBoundingClientRect();
+    const lightX = bounds.left + bounds.width / 2;
+    const lightY = bounds.top + bounds.height * 0.32;
+    const coverScale = transition.setTransitionLightOrigin(lightX, lightY);
+    gsap.set(rays, {
+      x: lightX - sectionBounds.left,
+      y: lightY - sectionBounds.top,
+      rotation: (index) => index * 45,
+      scaleY: 0.08,
+      opacity: 0,
+      transformOrigin: "center bottom"
+    });
+    gsap.set(questionContent, { y: 18, opacity: 0 });
+    transition.particleLayer.setSuction({ x: lightX, y: lightY });
+    const sunriseWorld = transition.getSunriseWorld();
     timeline = gsap.timeline({
       onComplete: () => {
         timeline = null;
-        revealQuestion();
+        transition.particleLayer.setSuction(null);
       }
     });
     timeline
+      .to(giftButton, {
+        scaleX: 1.04,
+        scaleY: 0.9,
+        rotation: -1.5,
+        duration: 0.12,
+        ease: "power2.in"
+      }, 0)
+      .to(giftButton, {
+        scaleX: 1,
+        scaleY: 1,
+        rotation: 0,
+        duration: 0.32,
+        ease: "elastic.out(1, 0.45)"
+      }, 0.12)
+      .to(glow, { scale: 1.12, opacity: 0.72, duration: 0.8, ease: "power1.out" }, 0)
       .to(ribbon, {
         scale: 0.1,
         rotation: 55,
         opacity: 0,
         transformOrigin: "center",
-        duration: 0.32,
+        duration: 0.4,
         ease: "power2.in"
-      })
+      }, 0.6)
       .to(
         lid,
         {
-          y: -28,
-          rotation: -22,
+          y: -72,
+          x: 26,
+          rotation: -38,
           transformOrigin: "left bottom",
-          duration: 0.55,
-          ease: "power2.out"
+          duration: 0.62,
+          ease: "power3.out"
         },
-        "-=0.04"
+        0.6
       )
-      .to(
-        glow,
-        { scale: 1.55, opacity: 0.95, duration: 0.5, ease: "power1.out" },
-        "-=0.12"
-      )
+      .to(rays, {
+        scaleY: 1,
+        opacity: 0.86,
+        rotation: "+=45",
+        duration: 0.62,
+        stagger: 0.025,
+        ease: "power2.out"
+      }, 0.62)
       .to(
         jellyfish,
         {
@@ -1264,7 +1296,7 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
           stagger: 0.15,
           ease: "power2.out"
         },
-        "-=0.12"
+        0.82
       )
       .to(
         sparkles,
@@ -1276,8 +1308,33 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
           stagger: 0.045,
           ease: "power2.out"
         },
-        "-=0.5"
-      );
+        0.82
+      )
+      .to(giftButton, { opacity: 0, duration: 1.3, ease: "power1.in" }, 1.1)
+      .to(rays, { opacity: 0, duration: 0.62, ease: "power1.out" }, 1.1)
+      .to(transition.transitionLight, {
+        scale: coverScale,
+        opacity: 1,
+        duration: 1.3,
+        ease: "power2.in"
+      }, 1.1)
+      .call(() => {
+        transition.particleLayer.setSuction(null);
+        transition.activateSunriseWorld();
+      }, [], 2.4)
+      .to(transition.transitionLight, {
+        opacity: 0,
+        duration: 1.7,
+        ease: "power1.out"
+      }, 2.8)
+      .call(unlockQuestion, [], 4)
+      .to(questionContent, {
+        y: 0,
+        opacity: 1,
+        duration: 0.5,
+        ease: "power2.out"
+      }, 4);
+    sunriseWorld.addIntroTimeline(timeline, transition.particleLayer, 2.8);
   }
 
   giftButton.addEventListener("click", handleGiftClick);
@@ -1330,10 +1387,7 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
     reducedMotionQuery.removeEventListener("change", handleReducedMotionChange);
     media.revert();
     timeline?.kill();
-    questionTween?.kill();
-    if (questionScrollTimeout !== null) {
-      window.clearTimeout(questionScrollTimeout);
-    }
+    transition.particleLayer.setSuction(null);
     art.remove();
     sceneArt.remove();
     giftButton.remove();
@@ -1343,7 +1397,13 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery) {
   };
 }
 
-function mountSceneEffects(sections, reducedMotionQuery, travellingStar, actorsLayer) {
+function mountSceneEffects(
+  sections,
+  reducedMotionQuery,
+  travellingStar,
+  actorsLayer,
+  transition
+) {
   const scenesByName = new Map(
     sections.map((section) => [section.dataset.scene, section])
   );
@@ -1386,7 +1446,7 @@ function mountSceneEffects(sections, reducedMotionQuery, travellingStar, actorsL
   cleanups.push(() => finaleEffects.cleanup());
 
   const gift = find("เปิดกล่อง");
-  cleanups.push(mountGiftOpening(gift, finaleSection, reducedMotionQuery));
+  cleanups.push(mountGiftOpening(gift, finaleSection, reducedMotionQuery, transition));
 
   return {
     celebrateYes: () => finaleEffects.celebrateYes(),
@@ -1416,6 +1476,18 @@ export function getSceneEffectKind(sceneName) {
   return effectsBySceneName.get(sceneName)?.kind ?? null;
 }
 
-export function animateStoryScenes(sections, reducedMotionQuery, travellingStar, actorsLayer) {
-  return mountSceneEffects(sections, reducedMotionQuery, travellingStar, actorsLayer);
+export function animateStoryScenes(
+  sections,
+  reducedMotionQuery,
+  travellingStar,
+  actorsLayer,
+  transition
+) {
+  return mountSceneEffects(
+    sections,
+    reducedMotionQuery,
+    travellingStar,
+    actorsLayer,
+    transition
+  );
 }

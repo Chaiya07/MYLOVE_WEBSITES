@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canvasPixelRatio,
   createSnowflake,
+  getParticleAppearance,
   getParticleMotion,
   particleCountForWidth
 } from "../src/particles.js";
@@ -22,6 +23,29 @@ test("particle motion clamps scroll progress and pauses during the morph midpoin
   assert.equal(getParticleMotion(-0.2).bubbleMix, 0);
   assert.equal(getParticleMotion(1.2).bubbleMix, 1);
   assert.ok(Math.abs(getParticleMotion(0.5).verticalDirection) < 1e-10);
+});
+
+test("particle appearance blends from bubbles to sunrise petals", () => {
+  assert.deepEqual(getParticleAppearance(0, 0), {
+    snowAlpha: 1,
+    bubbleAlpha: 0,
+    petalAlpha: 0
+  });
+  assert.deepEqual(getParticleAppearance(1, 0), {
+    snowAlpha: 0,
+    bubbleAlpha: 1,
+    petalAlpha: 0
+  });
+  assert.deepEqual(getParticleAppearance(0, 1), {
+    snowAlpha: 0,
+    bubbleAlpha: 0,
+    petalAlpha: 1
+  });
+  assert.deepEqual(getParticleAppearance(0.7, 0.4), {
+    snowAlpha: 0.18000000000000002,
+    bubbleAlpha: 0.42,
+    petalAlpha: 0.4
+  });
 });
 
 test("particle density and canvas resolution stay within device limits", () => {

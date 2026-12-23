@@ -14,6 +14,8 @@ import { mountSection as mountSection6 } from "./sections/section-06.js";
 import { mountSection as mountSection7 } from "./sections/section-07.js";
 import { mountSection as mountSection8 } from "./sections/section-08.js";
 import { mountSection as mountSection9 } from "./sections/section-09.js";
+import { createSunriseWorld } from "./sunrise-world.js";
+import { positionTransitionLight } from "./transition-light.js";
 import "./style.css";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -116,11 +118,11 @@ envelopeFlap.setAttribute("d", "M34 108 180 20l146 88-146 101Z");
 const envelopeSeal = document.createElementNS(svgNamespace, "circle");
 envelopeSeal.classList.add("envelope-art__seal");
 envelopeSeal.setAttribute("cx", "180");
-envelopeSeal.setAttribute("cy", "126");
+envelopeSeal.setAttribute("cy", "114");
 envelopeSeal.setAttribute("r", "22");
 const sealStar = document.createElementNS(svgNamespace, "path");
 sealStar.classList.add("envelope-art__seal-star");
-sealStar.setAttribute("d", "m180 111 4.5 10.5 11.5 1-8.7 7.4 2.5 11.2-9.8-6-9.8 6 2.5-11.2-8.7-7.4 11.5-1Z");
+sealStar.setAttribute("d", "m180 99 4.5 10.5 11.5 1-8.7 7.4 2.5 11.2-9.8-6-9.8 6 2.5-11.2-8.7-7.4 11.5-1Z");
 envelopeArt.append(
   envelopeLetter,
   letterLines,
@@ -131,15 +133,12 @@ envelopeArt.append(
 );
 envelopeStage.append(envelopeGlow, envelopeArt);
 
-const openingHeading = document.createElement("h1");
-openingHeading.className = "opening-heading";
-openingHeading.textContent = content.ui.openingHeading;
 opening.id = "opening-dialog";
-opening.setAttribute("aria-labelledby", "opening-heading");
-openingHeading.id = "opening-heading";
+opening.setAttribute("aria-labelledby", "opening-address");
 
 const openingAddress = document.createElement("p");
 openingAddress.className = "opening-address";
+openingAddress.id = "opening-address";
 openingAddress.textContent = content.ui.openingAddress;
 
 const beginButton = document.createElement("button");
@@ -147,7 +146,7 @@ beginButton.className = "control-button begin-button";
 beginButton.type = "button";
 beginButton.textContent = content.ui.begin;
 
-openingPanel.append(envelopeStage, openingHeading, openingAddress, beginButton);
+openingPanel.append(envelopeStage, openingAddress, beginButton);
 
 const controls = document.createElement("div");
 controls.className = "site-controls";
@@ -202,6 +201,55 @@ page.append(
   travellingStar
 );
 app.append(page);
+const transitionLight = document.createElement("div");
+transitionLight.className = "transition-light";
+transitionLight.setAttribute("aria-hidden", "true");
+transitionLight.setAttribute("inert", "");
+document.body.append(transitionLight);
+
+function setTransitionLightOrigin(x, y) {
+  const point = positionTransitionLight(x, y, window.innerWidth, window.innerHeight);
+  gsap.set(transitionLight, {
+    x: point.x,
+    y: point.y,
+    scale: point.scale,
+    opacity: point.opacity
+  });
+  return point.coverScale;
+}
+
+function resetTransitionLight() {
+  gsap.set(transitionLight, { clearProps: "transform,opacity" });
+}
+
+let sunriseWorldController = null;
+let sunriseActive = false;
+
+function activateSunriseWorld() {
+  if (sunriseActive) {
+    return;
+  }
+  if (!sunriseWorldController) {
+    throw new Error("The sunrise world must be mounted before the gift is opened.");
+  }
+  sunriseActive = true;
+  page.classList.add("is-sunrise");
+  story.hidden = true;
+  story.inert = true;
+  sunriseWorldController.element.hidden = false;
+  sunriseWorldController.element.inert = false;
+  skipLink.href = "#sunrise-world";
+  setStarY(0);
+  resetScrollPosition();
+  for (const trigger of ScrollTrigger.getAll()) {
+    if (trigger !== progressTrigger) {
+      trigger.disable(false);
+    }
+  }
+  sunriseWorldController.activate();
+  ScrollTrigger.refresh();
+}
+
 if ("scrollRestoration" in window.history) {
   window.history.scrollRestoration = "manual";
 }
@@ -246,9 +294,10 @@ function handleBegin() {
   function finishOpening() {
     openingTimeline = null;
     opening.hidden = true;
-    opening.style.clipPath = "";
+    opening.style.opacity = "";
     story.inert = false;
     story.focus();
+    resetTransitionLight();
     ScrollTrigger.refresh();
   }
 
@@ -261,13 +310,19 @@ function handleBegin() {
     return;
   }
 
+  const sealBounds = envelopeSeal.getBoundingClientRect();
+  const coverScale = setTransitionLightOrigin(
+    sealBounds.left + sealBounds.width / 2,
+    sealBounds.top + sealBounds.height / 2
+  );
+  gsap.set(story, { transformOrigin: "center top" });
   openingTimeline = gsap.timeline({ onComplete: finishOpening });
   openingTimeline
     .to(envelopeSeal, {
-      scale: 0.72,
-      rotation: 18,
+      scale: 0.58,
+      rotation: 20,
       transformOrigin: "center",
-      duration: 0.28,
+      duration: 0.18,
       ease: "power2.in"
     })
     .to(
@@ -275,33 +330,52 @@ function handleBegin() {
       {
         rotationX: -165,
         transformOrigin: "50% 0%",
-        duration: 0.58,
+        duration: 0.48,
         ease: "power2.inOut"
       },
-      "-=0.08"
+      0.12
     )
     .to(
       envelopeLetter,
-      { y: -74, rotation: -2, duration: 0.72, ease: "power2.out" },
-      "-=0.05"
+      { y: -54, rotation: -2, duration: 0.5, ease: "power2.out" },
+      0.28
     )
     .to(
       letterLines,
-      { y: -74, opacity: 0.15, duration: 0.72, ease: "power2.out" },
-      "<"
+      { y: -54, opacity: 0.15, duration: 0.5, ease: "power2.out" },
+      0.28
     )
     .to(
       envelopeGlow,
-      { scale: 5.5, opacity: 0.9, duration: 0.9, ease: "power2.in" },
-      "-=0.22"
+      { scale: 5.2, opacity: 0.92, duration: 0.75, ease: "power2.in" },
+      0.1
     )
-    .to(opening, {
-      clipPath: "circle(0vmax at 50% 53%)",
-      duration: 1.05,
-      ease: "power2.inOut"
-    });
-
-  return;
+    .to(
+      transitionLight,
+      { scale: coverScale, opacity: 1, duration: 0.82, ease: "power2.in" },
+      0.42
+    )
+    .call(
+      () => {
+        opening.hidden = true;
+        story.inert = false;
+        gsap.set(story, { scale: 1.04 });
+        story.focus();
+        ScrollTrigger.refresh();
+      },
+      [],
+      1.27
+    )
+    .to(
+      transitionLight,
+      { opacity: 0, duration: 0.96, ease: "power1.out" },
+      1.62
+    )
+    .to(
+      story,
+      { scale: 1, duration: 0.96, ease: "power2.out" },
+      1.62
+    );
 }
 function handleMuteToggle() {
   isMuted = !isMuted;
@@ -322,12 +396,12 @@ function handleStoryChoice(event) {
   }
 
   const choiceButton = event.target.closest("button[data-response-target]");
-  if (!choiceButton || !story.contains(choiceButton)) {
+  if (!choiceButton || !page.contains(choiceButton)) {
     return;
   }
 
   const responseId = choiceButton.dataset.responseTarget;
-  const responses = Array.from(story.querySelectorAll("[data-response]"));
+  const responses = Array.from(questionSection.querySelectorAll("[data-response]"));
   const selectedResponse = responses.find(
     (response) => response.dataset.response === responseId
   );
@@ -338,7 +412,7 @@ function handleStoryChoice(event) {
   for (const response of responses) {
     response.hidden = response !== selectedResponse;
   }
-  for (const button of story.querySelectorAll("[data-response-target]")) {
+  for (const button of questionSection.querySelectorAll("[data-response-target]")) {
     button.setAttribute("aria-pressed", String(button === choiceButton));
   }
 
@@ -395,18 +469,43 @@ function handleCopyAction(event) {
 beginButton.addEventListener("click", handleBegin);
 muteButton.addEventListener("click", handleMuteToggle);
 audio.addEventListener("error", showAudioError);
-story.addEventListener("click", handleStoryChoice);
-story.addEventListener("click", handleCopyAction);
+page.addEventListener("click", handleStoryChoice);
+page.addEventListener("click", handleCopyAction);
 beginButton.focus();
 
 const cleanupCallbacks = mountedSections.map((mounted) => mounted.cleanup);
+const particleLayer = createParticleLayer(actorsLayer);
+cleanupCallbacks.push(() => particleLayer.destroy());
 const storyEffects = animateStoryScenes(
   mountedSections.map((mounted) => mounted.element),
   reducedMotionQuery,
   travellingStar,
-  actorsLayer
+  actorsLayer,
+  {
+    transitionLight,
+    setTransitionLightOrigin,
+    particleLayer,
+    activateSunriseWorld,
+    getSunriseWorld() {
+      if (!sunriseWorldController) {
+        throw new Error("The sunrise world must be mounted before the gift is opened.");
+      }
+      return sunriseWorldController;
+    }
+  }
 );
 cleanupCallbacks.push(() => storyEffects.cleanup());
+const villageArt = mountedSections[0].element.querySelector(".scene-art");
+if (!villageArt) {
+  throw new Error('Cannot find the "คืนหิมะตก" artwork for the sunrise world.');
+}
+sunriseWorldController = createSunriseWorld(
+  questionSection,
+  villageArt.cloneNode(true),
+  reducedMotionQuery
+);
+page.append(sunriseWorldController.element);
+cleanupCallbacks.push(() => sunriseWorldController.cleanup());
 let lightTween = null;
 if (reducedMotionQuery.matches) {
   gsap.set(lightBulbs, { opacity: 1 });
@@ -422,14 +521,15 @@ function handleDecorativeMotionChange(event) {
   if (event.matches) {
     lightTween?.kill();
     gsap.set(lightBulbs, { opacity: 1 });
-    if (openingStarted && !opening.hidden) {
+    if (openingTimeline) {
       openingTimeline?.kill();
       openingTimeline = null;
       opening.hidden = true;
       opening.style.opacity = "";
-      opening.style.clipPath = "";
       story.inert = false;
+      gsap.set(story, { clearProps: "transform" });
       story.focus();
+      resetTransitionLight();
       ScrollTrigger.refresh();
     }
     if (!starHasMetJellyfish) {
@@ -443,9 +543,6 @@ cleanupCallbacks.push(() => {
   reducedMotionQuery.removeEventListener("change", handleDecorativeMotionChange);
   lightTween?.kill();
 });
-
-const particleLayer = createParticleLayer(actorsLayer);
-cleanupCallbacks.push(() => particleLayer.destroy());
 
 const diveSection = mountedSections.find(
   (mounted) => mounted.element.dataset.scene === "ดำลงทะเล"
@@ -467,6 +564,12 @@ const skySceneNames = new Set([
 ]);
 
 function updateScrollDecorations(trigger) {
+  if (sunriseActive) {
+    particleLayer.setProgress(0);
+    particleLayer.setMeteorActive(false);
+    document.documentElement.style.setProperty("--p", `${trigger.progress * 100}%`);
+    return;
+  }
   const diveStart = diveSection.getBoundingClientRect().top + window.scrollY;
   const transitionStart = diveStart - window.innerHeight * 0.18;
   const transitionLength = Math.max(window.innerHeight * 1.05, 1);
@@ -550,9 +653,8 @@ cleanupCallbacks.push(() => {
 function resetScrollPosition() {
   if (lenis) {
     lenis.scrollTo(0, { immediate: true });
-  } else {
-    window.scrollTo(0, 0);
   }
+  window.scrollTo(0, 0);
   ScrollTrigger.update();
 }
 
@@ -576,6 +678,7 @@ function screenCleanup() {
   story.removeEventListener("click", handleCopyAction);
   audio.pause();
   openingTimeline?.kill();
+  transitionLight.remove();
   for (const callback of cleanupCallbacks) {
     callback();
   }

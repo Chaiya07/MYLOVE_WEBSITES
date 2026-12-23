@@ -39,6 +39,35 @@
   --paper-shadow: rgb(4 28 44 / 36%);
   --photo-placeholder: #e9e4da;
   --photo-placeholder-highlight: #faf5e9;
+  --sunrise-sky-start: #ffd978;
+  --sunrise-sky-mid: #f3b795;
+  --sunrise-sky-end: #a8d3e8;
+  --sunrise-cloud: #fff0ce;
+  --sunrise-paper: #fff8e4;
+  --sunrise-paper-muted: #f8ead0;
+  --sunrise-pine-far: #8aa77a;
+  --sunrise-pine-mid: #67855f;
+  --sunrise-pine-near: #456d54;
+  --sunrise-cabin: #cc8b60;
+  --sunrise-cabin-roof: #9c5b54;
+  --sunrise-sun: #fff5a5;
+  --sunrise-ink: #1b2a5a;
+  --sunrise-heading: #b8344a;
+  --sunrise-petal: #e97980;
+  --sunrise-hill-far: #91a66d;
+  --sunrise-hill-near: #688b5a;
+  --sunrise-stem: #466c53;
+  --sunrise-leaf: #7a9f62;
+  --sunrise-flower-yellow: #ffcc55;
+  --sunrise-balloon: #d85a64;
+  --sunrise-balloon-stripe: #f7d5a5;
+  --sunrise-basket: #7d5344;
+  --sunrise-butterfly: #b8344a;
+  --sunrise-jelly: #61b6c0;
+  --sunrise-star: #fff5a5;
+  --sunrise-lens: #ffd978;
+  --sunrise-lens-soft: rgb(255 217 120 / 92%);
+  --sunrise-lens-clear: rgb(255 217 120 / 0%);
   --ease-color: cubic-bezier(0.2, 0.65, 0.3, 1);
   --p: 0%;
   --world-top: color-mix(
@@ -137,6 +166,239 @@ main:focus-visible {
   pointer-events: none;
 }
 
+.page-shell.is-sunrise .world-background {
+  background-color: var(--sunrise-sky-start);
+  background-image: linear-gradient(
+    180deg,
+    var(--sunrise-sky-start),
+    var(--sunrise-sky-mid) 48%,
+    var(--sunrise-sky-end)
+  );
+}
+
+.sunrise-world[hidden] {
+  display: none;
+}
+
+.sunrise-world {
+  position: relative;
+  z-index: 0;
+  color: var(--sunrise-ink);
+}
+
+.sunrise-world .section__heading {
+  color: var(--sunrise-heading);
+}
+
+.sunrise-world .section__text,
+.sunrise-world .section__responses,
+.sunrise-world .section__response,
+.sunrise-world .section__copy-status {
+  color: var(--sunrise-ink);
+}
+
+.sunrise-world .section__choice {
+  border-color: var(--sunrise-heading);
+  background-color: var(--sunrise-ink);
+  color: var(--paper);
+}
+
+.sunrise-world .section__choice:hover,
+.sunrise-world .section__choice[aria-pressed="true"] {
+  border-color: var(--sunrise-ink);
+  background-color: var(--sunrise-heading);
+}
+
+.sunrise-world .scene--finale .section__content {
+  padding-bottom: clamp(28px, 7svh, 72px);
+}
+
+.sunrise-world .scene--finale .section__heading {
+  font-size: clamp(1.8rem, 4vw, 4.6rem);
+}
+
+.sunrise-world__village {
+  inset: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.sunrise-world__village .scene-art__layer--far > circle,
+.sunrise-world__deep-art > .scene-art__layer {
+  display: none;
+}
+
+.sunrise-world__deep-art > .finale-confetti {
+  width: 18px;
+  height: 12px;
+  border-radius: 50% 0 50% 0;
+  background: var(--sunrise-petal);
+}
+
+.sunrise-scene {
+  position: relative;
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+}
+
+.sunrise-art {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.sunrise-sun {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sunrise-sun__ray {
+  stroke: var(--sunrise-sun);
+  stroke-width: 12;
+  stroke-linecap: round;
+  opacity: 0.72;
+}
+
+.sunrise-sun__disc {
+  fill: var(--sunrise-sun);
+}
+
+.sunrise-cloud__shape {
+  opacity: 0.78;
+}
+
+.sunrise-hill {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.sunrise-flower {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.sunrise-flower__stem,
+.sunrise-flower__petal,
+.sunrise-flower__tulip,
+.sunrise-flower__center,
+.sunrise-flower__head {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.sunrise-flower__stem {
+  fill: none;
+  stroke: var(--sunrise-stem);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sunrise-flower__leaf {
+  fill: var(--sunrise-leaf);
+}
+
+.sunrise-flower__petal,
+.sunrise-flower__tulip {
+  fill: var(--sunrise-heading);
+}
+
+.sunrise-flower__center {
+  fill: var(--sunrise-flower-yellow);
+}
+
+.sunrise-balloon__envelope {
+  stroke: var(--paper);
+  stroke-width: 3;
+}
+
+.sunrise-balloon__basket {
+  fill: var(--sunrise-basket);
+}
+
+.sunrise-balloon__rope {
+  stroke: var(--sunrise-basket);
+  stroke-width: 4;
+}
+
+.sunrise-balloon__stripe {
+  fill: none;
+  stroke: var(--sunrise-balloon-stripe);
+  stroke-width: 10;
+}
+
+.sunrise-bird__wing {
+  fill: none;
+  stroke: var(--sunrise-ink);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.sunrise-butterfly__wings {
+  stroke: var(--sunrise-heading);
+  stroke-width: 2;
+}
+
+.sunrise-butterfly__body {
+  stroke: var(--sunrise-ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.sunrise-smoke__puff {
+  opacity: 0.56;
+}
+
+.sunrise-falling-petal {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sunrise-jellyfish-balloon__bell {
+  stroke: var(--sunrise-ink);
+  stroke-width: 3;
+}
+
+.sunrise-jellyfish-balloon__tentacle,
+.sunrise-jellyfish-balloon__basket {
+  fill: none;
+  stroke: var(--sunrise-ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.sunrise-ending-star {
+  filter: drop-shadow(2px 3px 5px var(--gold-shadow));
+}
+
+.transition-light {
+  position: fixed;
+  z-index: 2147483647;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 200vmax;
+  height: 200vmax;
+  clip-path: circle(50%);
+  background: radial-gradient(
+    circle,
+    var(--sunrise-lens) 0 68%,
+    var(--sunrise-lens-soft) 82%,
+    var(--sunrise-lens-clear) 100%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.001);
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
 .actors-layer {
   position: fixed;
   z-index: 1;
@@ -183,8 +445,7 @@ main:focus-visible {
   text-align: center;
 }
 
-.section__heading,
-.opening-heading {
+.section__heading {
   margin: 0;
   color: var(--candle-gold);
   font-family: var(--font-heading);
@@ -754,6 +1015,20 @@ main:focus-visible {
   transform: scale(0.6);
 }
 
+.gift-opening__ray {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 3px;
+  height: 132px;
+  border-radius: 999px;
+  background: linear-gradient(to top, transparent, var(--sunrise-lens));
+  opacity: 0;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
 .gift-opening__jellyfish {
   z-index: 1;
   width: 84px;
@@ -1201,10 +1476,6 @@ main:focus-visible {
 
 .envelope-art__seal-star {
   fill: var(--berry);
-}
-
-.opening-heading {
-  font-size: clamp(2.8rem, 12vw, 5.6rem);
 }
 
 .opening-address {

@@ -27,7 +27,8 @@ class ElementStub {
 test("choice responses render hidden until a choice is selected", () => {
   const previousDocument = globalThis.document;
   globalThis.document = {
-    createElement: (tagName) => new ElementStub(tagName)
+    createElement: (tagName) => new ElementStub(tagName),
+    createTextNode: (text) => ({ textContent: text })
   };
 
   try {
