@@ -205,6 +205,107 @@ function createStar() {
   });
 }
 
+export function getSunriseMeadowCounts(isMobile) {
+  return {
+    dandelions: isMobile ? 3 : 6,
+    tufts: isMobile ? 8 : 16,
+    seeds: isMobile ? 7 : 14,
+    pollen: isMobile ? 9 : 18
+  };
+}
+
+function createDandelion(x, y, scale = 1, index = 0) {
+  const group = svgElement("g", "sunrise-dandelion", {
+    transform: `translate(${x} ${y}) scale(${scale})`,
+    "data-dandelion-index": index
+  });
+  addPath(
+    group,
+    "M0 0 C-6 -46 6 -92 -2 -148",
+    "sunrise-dandelion__stem"
+  );
+  addPath(
+    group,
+    "M-2 -20 Q-28 -36 -38 -18 Q-18 -8 -2 -12 Z M-1 -30 Q26 -46 38 -26 Q18 -14 -1 -20 Z",
+    "sunrise-dandelion__leaf",
+    "var(--sunrise-leaf)"
+  );
+  const head = svgElement("g", "sunrise-dandelion__head", {
+    transform: "translate(-2 -152)"
+  });
+  addCircle(head, 0, 0, 34, "sunrise-dandelion__halo", "var(--sunrise-cloud)");
+  for (let spoke = 0; spoke < 14; spoke += 1) {
+    const angle = spoke * (360 / 14);
+    const spokeGroup = svgElement("g", "sunrise-dandelion__spoke", {
+      transform: `rotate(${angle})`
+    });
+    addLine(spokeGroup, 0, -6, 0, -30, "sunrise-dandelion__ray");
+    addCircle(spokeGroup, 0, -32, 3.2, "sunrise-dandelion__tuft", "var(--sunrise-paper)");
+    head.append(spokeGroup);
+  }
+  addCircle(head, 0, 0, 8, "sunrise-dandelion__core", "var(--sunrise-flower-yellow)");
+  group.append(head);
+  return group;
+}
+
+function createDandelionSeed(x, y, scale = 1) {
+  const group = svgElement("g", "sunrise-seed", {
+    transform: `translate(${x} ${y}) scale(${scale})`
+  });
+  addLine(group, 0, 12, 0, -6, "sunrise-seed__stalk");
+  addPath(
+    group,
+    "M0 -6 L-12 -18 M0 -6 L-6 -21 M0 -6 L0 -22 M0 -6 L6 -21 M0 -6 L12 -18",
+    "sunrise-seed__plume"
+  );
+  addCircle(group, 0, 13, 2.8, "sunrise-seed__tip", "var(--sunrise-basket)");
+  return group;
+}
+
+function createMeadowTuft(x, y, kind = "grass", scale = 1) {
+  const group = svgElement("g", `sunrise-meadow-tuft sunrise-meadow-tuft--${kind}`, {
+    transform: `translate(${x} ${y}) scale(${scale})`
+  });
+  addPath(
+    group,
+    "M-20 0 Q-16 -38 -28 -68 M-6 0 Q-8 -44 2 -78 M8 0 Q16 -36 28 -64 M0 0 Q-2 -24 12 -46",
+    "sunrise-meadow-tuft__blades"
+  );
+  if (kind === "daisy") {
+    const head = svgElement("g", "sunrise-meadow-tuft__flower", {
+      transform: "translate(2 -80)"
+    });
+    for (let i = 0; i < 8; i += 1) {
+      head.append(
+        svgElement("ellipse", "sunrise-meadow-tuft__petal", {
+          cx: 0,
+          cy: -9,
+          rx: 4.5,
+          ry: 9,
+          transform: `rotate(${i * 45})`
+        })
+      );
+    }
+    addCircle(head, 0, 0, 5.5, "sunrise-meadow-tuft__center", "var(--sunrise-flower-yellow)");
+    group.append(head);
+  } else if (kind === "bud") {
+    addCircle(group, -24, -66, 6, "sunrise-meadow-tuft__bud", "var(--sunrise-heading)");
+    addCircle(group, 22, -62, 5, "sunrise-meadow-tuft__bud", "var(--sunrise-petal)");
+  }
+  return group;
+}
+
+function createPollenDot(x, y, radius = 3.5) {
+  return addCircle(
+    svgElement("g", "sunrise-pollen"),
+    x,
+    y,
+    radius,
+    "sunrise-pollen__dot",
+    "var(--sunrise-sun)"
+  ).parentElement;
+}
+
 function createHeroArt(isMobile) {
   const art = createArt("sunrise-art--hero");
   const sparkles = (isMobile
@@ -228,7 +329,10 @@ function createHeroArt(isMobile) {
   );
   const smoke = createSmoke();
   smoke.setAttribute("transform", "translate(1100 555)");
-  art.append(smoke);
+  const heroSideDandelions = isMobile
+    ? [createDandelion(110, 905, 0.72, 0)]
+    : [createDandelion(95, 905, 0.85, 0), createDandelion(1345, 905, 0.8, 1)];
+  art.append(smoke, ...heroSideDandelions);
   return art;
 }
 
@@ -242,17 +346,24 @@ function createFallingPetal(x, y, rotation = 0) {
 
 function createGardenArt(isMobile) {
   const art = createArt("sunrise-art--garden");
+  const meadowCounts = getSunriseMeadowCounts(isMobile);
   addPath(
     art,
-    "M0 480Q220 400 460 470T900 452T1440 468V900H0Z",
+    "M0 430Q220 340 460 420T900 398T1440 422V900H0Z",
     "sunrise-hill sunrise-hill--far",
     "var(--sunrise-hill-far)"
   );
   addPath(
     art,
-    "M0 590Q260 495 540 590T1000 555T1440 575V900H0Z",
+    "M0 545Q260 445 540 545T1000 505T1440 532V900H0Z",
     "sunrise-hill sunrise-hill--near",
     "var(--sunrise-hill-near)"
+  );
+  addPath(
+    art,
+    "M0 735Q320 670 680 735T1440 705V900H0Z",
+    "sunrise-hill sunrise-hill--meadow",
+    "var(--sunrise-pine-mid)"
   );
   const flowerPositions = [
     [90, 870, "tulip"],
@@ -271,30 +382,80 @@ function createGardenArt(isMobile) {
   selectedFlowers.forEach(([x, y, kind], index) => {
     art.append(createFlower(x, y, kind, index));
   });
+  const tuftSpecs = Array.from({ length: meadowCounts.tufts }, (_, index) => {
+    const spread = (index + 0.5) / meadowCounts.tufts;
+    const x = Math.round(spread * 1440);
+    const edgeLift = Math.pow(Math.abs(spread - 0.5) * 2, 1.8) * 140;
+    const y = Math.round(892 - edgeLift - (index % 2) * 22);
+    const kind = index % 3 === 0 ? "daisy" : index % 3 === 1 ? "bud" : "grass";
+    const scale = 0.78 + (index % 3) * 0.16;
+    return createMeadowTuft(x, y, kind, scale);
+  });
+  const dandelionSpecs = [
+    [140, 860, 1.24],
+    [1300, 845, 1.2],
+    [410, 815, 0.96],
+    [1040, 825, 1.05],
+    [680, 800, 0.88],
+    [260, 770, 0.82]
+  ].slice(0, meadowCounts.dandelions);
+  const dandelions = dandelionSpecs.map(([x, y, scale], index) =>
+    createDandelion(x, y, scale, index)
+  );
+  const seeds = Array.from({ length: meadowCounts.seeds }, (_, index) => {
+    const base = dandelionSpecs[index % dandelionSpecs.length];
+    return createDandelionSeed(
+      base[0] + ((index % 3) - 1) * 18,
+      base[1] - 150 * base[2],
+      0.7 + (index % 3) * 0.18
+    );
+  });
+  const pollen = Array.from({ length: meadowCounts.pollen }, (_, index) =>
+    createPollenDot(
+      80 + ((index * 137) % 1280),
+      210 + ((index * 91) % 620),
+      2.6 + (index % 3) * 1.1
+    )
+  );
   const birds = isMobile
     ? [
-        createBird(300, 320, 0.72, 1),
-        createBird(1030, 290, 0.86, -1)
+        createBird(300, 290, 0.72, 1),
+        createBird(1030, 260, 0.86, -1)
       ]
     : [
-    createBird(250, 320, 0.72, 1),
-    createBird(335, 350, 0.56, 1),
-    createBird(1050, 290, 0.86, -1)
+    createBird(250, 290, 0.72, 1),
+    createBird(335, 325, 0.56, 1),
+    createBird(1050, 260, 0.86, -1)
       ];
   const balloon = createHotAirBalloon();
-  balloon.setAttribute("transform", "translate(1180 555) scale(.9)");
+  balloon.setAttribute("transform", "translate(1180 515) scale(.92)");
   const butterflies = isMobile
-    ? [createButterfly(725, 480, 0.8)]
-    : [createButterfly(725, 480, 0.8), createButterfly(540, 410, 0.62)];
+    ? [createButterfly(725, 450, 0.82)]
+    : [
+        createButterfly(725, 450, 0.82),
+        createButterfly(520, 385, 0.66),
+        createButterfly(910, 495, 0.72)
+      ];
   const fallingPetals = Array.from({ length: isMobile ? 4 : 8 }, (_, index) =>
-    createFallingPetal(160 + index * 155, 260 + (index % 3) * 90, index * 31)
+    createFallingPetal(160 + index * 155, 250 + (index % 3) * 95, index * 31)
   );
   const sparkles = Array.from({ length: isMobile ? 3 : 6 }, (_, index) =>
-    createSparkle(180 + index * 205, 190 + (index % 2) * 105, 0.38 + (index % 2) * 0.12)
+    createSparkle(180 + index * 205, 190 + (index % 2) * 115, 0.38 + (index % 2) * 0.12)
   );
   const smoke = createSmoke();
-  smoke.setAttribute("transform", "translate(990 390)");
-  art.append(...birds, balloon, ...butterflies, ...fallingPetals, ...sparkles, smoke);
+  smoke.setAttribute("transform", "translate(990 365)");
+  art.append(
+    ...tuftSpecs,
+    ...dandelions,
+    ...birds,
+    balloon,
+    ...butterflies,
+    ...seeds,
+    ...pollen,
+    ...fallingPetals,
+    ...sparkles,
+    smoke
+  );
   return {
     art,
     birds,
@@ -303,6 +464,9 @@ function createGardenArt(isMobile) {
     fallingPetals,
     sparkles,
     flowers: Array.from(art.querySelectorAll(".sunrise-flower")),
+    dandelions,
+    seeds,
+    pollen,
     smoke
   };
 }
@@ -405,6 +569,7 @@ export function createSunriseWorld(questionSection, villageArt, reducedMotionQue
   const sparkles = Array.from(world.querySelectorAll(".sunrise-sparkle"));
   let scrollTimeline = null;
   let rayTween = null;
+  let ambientLoops = [];
   let particleLayerRef = null;
   let activated = false;
   let destroyed = false;
@@ -494,6 +659,11 @@ export function createSunriseWorld(questionSection, villageArt, reducedMotionQue
     rayTween?.scrollTrigger?.kill();
     rayTween?.kill();
     rayTween = null;
+    ambientLoops.forEach((loop) => {
+      loop.scrollTrigger?.kill();
+      loop.kill();
+    });
+    ambientLoops = [];
   }
 
   function mountScrollEffects() {
@@ -563,7 +733,65 @@ export function createSunriseWorld(questionSection, villageArt, reducedMotionQue
         { y: -80, opacity: 0.16 },
         { y: 70, opacity: 0.78, duration: 0.3, stagger: 0.04, ease: "none" },
         0.7
+      )
+      .fromTo(
+        gardenElements.seeds,
+        { y: 0, x: 0, rotation: 0, opacity: 0 },
+        {
+          y: (index) => -360 - (index % 4) * 110,
+          x: (index) => (index % 2 === 0 ? 1 : -1) * (140 + (index % 3) * 85),
+          rotation: (index) => (index % 2 === 0 ? 1 : -1) * (120 + (index % 4) * 45),
+          opacity: 0.92,
+          duration: 0.78,
+          stagger: { each: 0.025, from: "start" },
+          ease: "none"
+        },
+        0.12
       );
+
+    gardenElements.dandelions.forEach((dandelion, index) => {
+      ambientLoops.push(
+        gsap.to(dandelion, {
+          rotation: index % 2 === 0 ? 4.5 : -4.5,
+          transformOrigin: "center bottom",
+          duration: 3.1 + (index % 3) * 0.5,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+          scrollTrigger: {
+            trigger: garden,
+            start: "top bottom",
+            end: "bottom top",
+            toggleActions: "play pause resume pause"
+          }
+        })
+      );
+    });
+
+    gardenElements.pollen.forEach((dot, index) => {
+      ambientLoops.push(
+        gsap.fromTo(
+          dot,
+          { y: 20, opacity: 0.18 },
+          {
+            y: -150 - (index % 4) * 35,
+            x: (index % 2 === 0 ? 1 : -1) * 24,
+            opacity: 0.85,
+            duration: 4.4 + (index % 4) * 0.7,
+            delay: (index % 5) * 0.35,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut",
+            scrollTrigger: {
+              trigger: garden,
+              start: "top bottom",
+              end: "bottom top",
+              toggleActions: "play pause resume pause"
+            }
+          }
+        )
+      );
+    });
 
     rayTween = gsap.to([heroRays, endingElements.sun.querySelector(".sunrise-sun__rays")], {
       rotation: 360,

@@ -1354,7 +1354,6 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery, transition
   giftButton.addEventListener("click", handleGiftClick);
   const media = gsap.matchMedia(section);
   media.add(sceneMediaQueries, (context) => {
-    let pin = null;
     animateTextLines(section, context.conditions);
     animateDepth(section, layers, context.conditions, 0.35);
     if (!context.conditions.reducedMotion) {
@@ -1371,20 +1370,10 @@ function mountGiftOpening(section, finaleSection, reducedMotionQuery, transition
           toggleActions: "play pause resume pause"
         }
       });
-      pin = ScrollTrigger.create({
-        trigger: section,
-        start: "top top",
-        end: () => `+=${window.innerHeight * (context.conditions.mobile ? 0.85 : 0.72)}`,
-        pin: true,
-        pinSpacing: true,
-        anticipatePin: 1,
-        invalidateOnRefresh: true
-      });
     } else if (opened) {
       finishOpeningWithoutMotion();
     }
     return () => {
-      pin?.kill();
       idleShake?.scrollTrigger?.kill();
       idleShake?.kill();
     };

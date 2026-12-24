@@ -356,6 +356,196 @@ function createCausticsElement(count) {
   return { container, bands };
 }
 
+function createHeroJellyfishSvg(colorVariant = "cyan") {
+  const svg = createSvg(
+    `ocean-hero-jelly ocean-hero-jelly--${colorVariant}`,
+    "0 0 180 250"
+  );
+  const glowId = `ocean-jelly-glow-${colorVariant}`;
+  const defs = svgNode("defs");
+  const grad = svgNode("radialGradient", { id: glowId, cx: "50%", cy: "36%", r: "52%" });
+  grad.append(
+    svgNode("stop", { offset: "0%", "stop-color": "currentColor", "stop-opacity": "0.62" }),
+    svgNode("stop", { offset: "58%", "stop-color": "currentColor", "stop-opacity": "0.18" }),
+    svgNode("stop", { offset: "100%", "stop-color": "currentColor", "stop-opacity": "0" })
+  );
+  defs.append(grad);
+  svg.append(defs);
+
+  const glow = svgNode("circle", {
+    class: "ocean-hero-jelly__glow",
+    cx: "90",
+    cy: "82",
+    r: "78",
+    fill: `url(#${glowId})`
+  });
+
+  const tentaclesBack = svgNode("g", { class: "ocean-hero-jelly__tentacles ocean-hero-jelly__tentacles--back" });
+  for (const d of [
+    "M52 104 C40 138 62 162 46 206",
+    "M78 108 C92 142 66 174 84 226",
+    "M104 108 C90 146 116 176 98 228",
+    "M128 104 C140 138 118 164 134 208"
+  ]) {
+    tentaclesBack.append(
+      svgNode("path", {
+        d,
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "2.6",
+        "stroke-linecap": "round",
+        opacity: "0.42"
+      })
+    );
+  }
+
+  const tentaclesMid = svgNode("g", { class: "ocean-hero-jelly__tentacles ocean-hero-jelly__tentacles--mid" });
+  for (const d of [
+    "M44 102 C28 134 52 168 38 198",
+    "M68 106 C56 144 82 172 64 218",
+    "M90 110 C104 148 76 184 92 236",
+    "M114 106 C126 144 100 172 118 218",
+    "M136 102 C152 134 128 168 142 198"
+  ]) {
+    tentaclesMid.append(
+      svgNode("path", {
+        d,
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "3.2",
+        "stroke-linecap": "round",
+        opacity: "0.68"
+      })
+    );
+  }
+
+  const tentaclesFront = svgNode("g", { class: "ocean-hero-jelly__tentacles ocean-hero-jelly__tentacles--front" });
+  for (const d of [
+    "M60 106 C48 136 70 154 58 188",
+    "M90 108 C78 136 102 158 88 194",
+    "M120 106 C132 136 110 154 122 188"
+  ]) {
+    tentaclesFront.append(
+      svgNode("path", {
+        d,
+        fill: "none",
+        stroke: "var(--paper)",
+        "stroke-opacity": "0.62",
+        "stroke-width": "2.2",
+        "stroke-linecap": "round"
+      })
+    );
+  }
+
+  const bell = svgNode("g", { class: "ocean-hero-jelly__bell" });
+  bell.append(
+    svgNode("path", {
+      d: "M34 96 C34 44 60 22 90 22 C120 22 146 44 146 96 C130 108 110 100 90 108 C70 100 50 108 34 96 Z",
+      fill: "currentColor",
+      opacity: "0.34"
+    }),
+    svgNode("path", {
+      d: "M48 92 C48 54 68 36 90 36 C112 36 132 54 132 92 C118 99 104 94 90 100 C76 94 62 99 48 92 Z",
+      fill: "currentColor",
+      opacity: "0.52"
+    }),
+    svgNode("path", {
+      d: "M34 96 C34 44 60 22 90 22 C120 22 146 44 146 96",
+      fill: "none",
+      stroke: "var(--paper)",
+      "stroke-opacity": "0.7",
+      "stroke-width": "2.5"
+    }),
+    svgNode("path", {
+      d: "M64 46 Q90 34 116 46",
+      fill: "none",
+      stroke: "var(--paper)",
+      "stroke-opacity": "0.5",
+      "stroke-width": "3",
+      "stroke-linecap": "round"
+    })
+  );
+
+  svg.append(glow, tentaclesBack, tentaclesMid, tentaclesFront, bell);
+  return { svg, glow, bell, tentaclesBack, tentaclesMid, tentaclesFront };
+}
+
+function animateHeroJellyfish(loops, section, jelly, options) {
+  const { duration, delay, driftX, riseY } = options;
+  const trigger = {
+    trigger: section,
+    start: "top bottom",
+    end: "bottom top",
+    toggleActions: "play pause resume pause"
+  };
+
+  const propulse = gsap.timeline({ repeat: -1, delay, scrollTrigger: trigger });
+  propulse
+    .to(jelly.bell, {
+      scaleX: 0.9,
+      scaleY: 1.09,
+      transformOrigin: "center bottom",
+      duration: duration * 0.34,
+      ease: "power2.in"
+    }, 0)
+    .to(jelly.svg, {
+      y: -riseY,
+      x: driftX,
+      duration: duration * 0.48,
+      ease: "power2.out"
+    }, duration * 0.12)
+    .to(jelly.bell, {
+      scaleX: 1.05,
+      scaleY: 0.94,
+      transformOrigin: "center bottom",
+      duration: duration * 0.66,
+      ease: "sine.inOut"
+    }, duration * 0.34)
+    .to(jelly.svg, {
+      y: riseY * 0.25,
+      x: -driftX * 0.5,
+      duration: duration * 0.52,
+      ease: "sine.inOut"
+    }, duration * 0.48);
+  loops.push(propulse);
+
+  const glowPulse = gsap.to(jelly.glow, {
+    scale: 1.18,
+    opacity: 0.92,
+    transformOrigin: "center",
+    duration: duration * 0.52,
+    repeat: -1,
+    yoyo: true,
+    delay,
+    ease: "sine.inOut",
+    scrollTrigger: trigger
+  });
+  loops.push(glowPulse);
+
+  const tentacleLayers = [
+    [jelly.tentaclesBack, 9, 0.36],
+    [jelly.tentaclesMid, -11, 0.18],
+    [jelly.tentaclesFront, 7, 0]
+  ];
+  tentacleLayers.forEach(([target, angle, layerDelay]) => {
+    const wave = gsap.fromTo(
+      target,
+      { rotation: -angle, transformOrigin: "center top" },
+      {
+        rotation: angle,
+        transformOrigin: "center top",
+        duration: duration * 0.45,
+        repeat: -1,
+        yoyo: true,
+        delay: delay + layerDelay,
+        ease: "sine.inOut",
+        scrollTrigger: trigger
+      }
+    );
+    loops.push(wave);
+  });
+}
+
 function addPausedLoop(loops, target, vars, section) {
   const tween = gsap.to(target, {
     ...vars,
@@ -493,6 +683,19 @@ export function mountOceanLayer(section, variant, conditions) {
     const leftCoral = createCoralReefSvg("left");
     const rightCoral = createCoralReefSvg("right");
     layer.append(leftCoral, rightCoral);
+
+    const cyanJelly = createHeroJellyfishSvg("cyan");
+    layer.append(cyanJelly.svg);
+    if (conditions.reducedMotion) {
+      gsap.set(cyanJelly.svg, { opacity: 0.72 });
+    } else {
+      animateHeroJellyfish(loops, section, cyanJelly, {
+        duration: 4.8,
+        delay: 0,
+        driftX: conditions.mobile ? 10 : 20,
+        riseY: conditions.mobile ? 18 : 30
+      });
+    }
   }
 
   if (variant === "memories") {
@@ -565,6 +768,19 @@ export function mountOceanLayer(section, variant, conditions) {
         scrubSwim(tweens, section, svg, { direction: spec.direction, tail });
       }
     });
+
+    const violetJelly = createHeroJellyfishSvg("violet");
+    layer.append(violetJelly.svg);
+    if (conditions.reducedMotion) {
+      gsap.set(violetJelly.svg, { opacity: 0.7 });
+    } else {
+      animateHeroJellyfish(loops, section, violetJelly, {
+        duration: 5.4,
+        delay: 0.6,
+        driftX: conditions.mobile ? -12 : -24,
+        riseY: conditions.mobile ? 22 : 34
+      });
+    }
   }
 
   if (variant === "storm") {
@@ -605,6 +821,19 @@ export function mountOceanLayer(section, variant, conditions) {
         scrubSwim(tweens, section, svg, { direction: spec.direction, tail });
       }
     });
+
+    const pinkJelly = createHeroJellyfishSvg("pink");
+    layer.append(pinkJelly.svg);
+    if (conditions.reducedMotion) {
+      gsap.set(pinkJelly.svg, { opacity: 0.7 });
+    } else {
+      animateHeroJellyfish(loops, section, pinkJelly, {
+        duration: 4.5,
+        delay: 0.3,
+        driftX: conditions.mobile ? 10 : 18,
+        riseY: conditions.mobile ? 20 : 32
+      });
+    }
   }
 
   if (variant === "likes") {
@@ -627,6 +856,19 @@ export function mountOceanLayer(section, variant, conditions) {
     const leftCoral = createCoralReefSvg("left");
     const rightCoral = createCoralReefSvg("right");
     layer.append(leftCoral, rightCoral);
+
+    const cyanJelly = createHeroJellyfishSvg("cyan");
+    layer.append(cyanJelly.svg);
+    if (conditions.reducedMotion) {
+      gsap.set(cyanJelly.svg, { opacity: 0.72 });
+    } else {
+      animateHeroJellyfish(loops, section, cyanJelly, {
+        duration: 4.8,
+        delay: 0,
+        driftX: conditions.mobile ? 10 : 20,
+        riseY: conditions.mobile ? 18 : 30
+      });
+    }
   }
 
   if (variant === "dive" || variant === "likes") {

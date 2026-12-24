@@ -982,6 +982,22 @@ main:focus-visible {
   will-change: transform, opacity;
 }
 
+.scene--gift {
+  min-height: 100svh;
+  overflow: clip;
+}
+
+.scene--gift .scene-art {
+  inset: 0;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 16%,
+    #000 100%
+  );
+  mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 100%);
+}
+
 .scene--gift .section__content {
   width: min(100%, 700px);
 }
@@ -1796,4 +1812,122 @@ main:focus-visible {
   .ocean-coral {
     opacity: 0.75;
   }
+}
+
+.ocean-hero-jelly {
+  position: absolute;
+  width: clamp(136px, 16vw, 224px);
+  height: auto;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.ocean-hero-jelly--cyan {
+  top: 18%;
+  left: 3%;
+  color: #6beeff;
+  opacity: 0.86;
+}
+
+.ocean-hero-jelly--violet {
+  top: 22%;
+  right: 3%;
+  color: #c792ff;
+  opacity: 0.84;
+}
+
+.ocean-hero-jelly--pink {
+  top: 24%;
+  left: 3%;
+  color: #ff8ec7;
+  opacity: 0.84;
+}
+
+.ocean-hero-jelly__bell,
+.ocean-hero-jelly__glow,
+.ocean-hero-jelly__tentacles {
+  transform-box: fill-box;
+  will-change: transform, opacity;
+}
+
+@media (max-width: 767px) {
+  .ocean-hero-jelly {
+    width: clamp(92px, 24vw, 138px);
+    opacity: 0.76;
+  }
+
+  .ocean-hero-jelly--cyan {
+    top: 10%;
+    left: 2%;
+  }
+
+  .ocean-hero-jelly--violet {
+    top: 14%;
+    right: 2%;
+  }
+
+  .ocean-hero-jelly--pink {
+    top: 12%;
+    left: 2%;
+  }
+}
+
+.sunrise-dandelion {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+.sunrise-dandelion__stem {
+  fill: none;
+  stroke: var(--sunrise-stem);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.sunrise-dandelion__halo {
+  opacity: 0.32;
+}
+
+.sunrise-dandelion__ray {
+  stroke: var(--sunrise-paper);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0.92;
+}
+
+.sunrise-seed {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.sunrise-seed__stalk,
+.sunrise-seed__plume {
+  fill: none;
+  stroke: var(--sunrise-paper);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.sunrise-meadow-tuft__blades {
+  fill: none;
+  stroke: var(--sunrise-stem);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+}
+
+.sunrise-meadow-tuft__petal {
+  fill: var(--sunrise-paper);
+}
+
+.sunrise-pollen {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.sunrise-pollen__dot {
+  opacity: 0.72;
 }
