@@ -18,7 +18,7 @@ test("story effects are selected by scene name and adjacent scenes differ", () =
       "ดำลงทะเล",
       "คืนของเรา",
       "วันที่ยาก",
-      "สิ่งที่ผมชอบในตัวเธอ",
+      "สิ่งที่ผมชอบในตัวมีโช",
       "แกลเลอรี",
       "ซานต้า",
       "เปิดกล่อง",

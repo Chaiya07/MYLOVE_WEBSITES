@@ -590,10 +590,10 @@ if (!diveSection) {
   throw new Error('Cannot find the "ดำลงทะเล" scene for the particle transition.');
 }
 const likesSection = mountedSections.find(
-  (mounted) => mounted.element.dataset.scene === "สิ่งที่ผมชอบในตัวเธอ"
+  (mounted) => mounted.element.dataset.scene === "สิ่งที่ผมชอบในตัวมีโช"
 )?.element;
 if (!likesSection) {
-  throw new Error('Cannot find the "สิ่งที่ผมชอบในตัวเธอ" scene for the plankton transition.');
+  throw new Error('Cannot find the "สิ่งที่ผมชอบในตัวมีโช" scene for the plankton transition.');
 }
 const santaSection = mountedSections.find(
   (mounted) => mounted.element.dataset.scene === "ซานต้า"

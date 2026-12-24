@@ -1431,7 +1431,7 @@ function mountSceneEffects(
   const storm = find("วันที่ยาก");
   cleanups.push(withSceneMedia(storm, (conditions) => mountStorm(storm, conditions)));
 
-  const likes = find("สิ่งที่ผมชอบในตัวเธอ");
+  const likes = find("สิ่งที่ผมชอบในตัวมีโช");
   cleanups.push(mountLikes(likes));
 
   const gallery = find("แกลเลอรี");
@@ -1468,7 +1468,7 @@ const effectsBySceneName = new Map([
   ["ดำลงทะเล", { kind: "rising-wave", mount: mountDive }],
   ["คืนของเรา", { kind: "memory-drift", mount: mountMemories }],
   ["วันที่ยาก", { kind: "storm-to-calm", mount: mountStorm }],
-  ["สิ่งที่ผมชอบในตัวเธอ", { kind: "jellyfish-lines", mount: mountLikes }],
+  ["สิ่งที่ผมชอบในตัวมีโช", { kind: "jellyfish-lines", mount: mountLikes }],
   ["แกลเลอรี", { kind: "photo-flow", mount: mountGallery }],
   ["ซานต้า", { kind: "sleigh-arc", mount: mountSanta }],
   ["เปิดกล่อง", { kind: "pinned-gift", mount: mountGiftOpening }],
