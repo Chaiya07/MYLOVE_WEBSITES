@@ -569,6 +569,34 @@ const skySceneNames = new Set([
   questionData.heading
 ]);
 
+let cachedMetrics = null;
+
+function cacheSceneMetrics() {
+  const vh = window.innerHeight;
+  const scrollY = window.scrollY;
+  const diveStart = diveSection.getBoundingClientRect().top + scrollY;
+  const deepStart = likesSection.getBoundingClientRect().top + scrollY;
+  const santaStart = santaSection.getBoundingClientRect().top + scrollY;
+  const sceneBounds = mountedSections.map((mounted) => {
+    const bounds = mounted.element.getBoundingClientRect();
+    return {
+      scene: mounted.element.dataset.scene,
+      top: bounds.top + scrollY,
+      bottom: bounds.bottom + scrollY
+    };
+  });
+  cachedMetrics = {
+    vh,
+    transitionStart: diveStart - vh * 0.18,
+    transitionLength: Math.max(vh * 1.05, 1),
+    planktonStart: deepStart - vh * 0.35,
+    planktonLength: Math.max(vh * 0.85, 1),
+    seaToSnowStart: santaStart - vh * 0.25,
+    seaToSnowLength: Math.max(vh * 0.82, 1),
+    sceneBounds
+  };
+}
+
 function updateScrollDecorations(trigger) {
   if (sunriseActive) {
     particleLayer.setProgress(0);
@@ -577,45 +605,38 @@ function updateScrollDecorations(trigger) {
     document.documentElement.style.setProperty("--p", `${trigger.progress * 100}%`);
     return;
   }
-  const diveStart = diveSection.getBoundingClientRect().top + window.scrollY;
-  const transitionStart = diveStart - window.innerHeight * 0.18;
-  const transitionLength = Math.max(window.innerHeight * 1.05, 1);
-  const snowToSea = Math.min(
-    1,
-    Math.max(0, (window.scrollY - transitionStart) / transitionLength)
-  );
-  const deepStart = likesSection.getBoundingClientRect().top + window.scrollY;
-  const planktonStart = deepStart - window.innerHeight * 0.35;
-  const planktonLength = Math.max(window.innerHeight * 0.85, 1);
-  const bubblesToPlankton = Math.min(
-    1,
-    Math.max(0, (window.scrollY - planktonStart) / planktonLength)
-  );
-  const santaStart = santaSection.getBoundingClientRect().top + window.scrollY;
-  const seaToSnowStart = santaStart - window.innerHeight * 0.25;
-  const seaToSnowLength = Math.max(window.innerHeight * 0.82, 1);
-  const seaToSnow = 1 - Math.min(
-    1,
-    Math.max(0, (window.scrollY - seaToSnowStart) / seaToSnowLength)
-  );
-  const inReturnToSanta = window.scrollY >= seaToSnowStart;
+  if (!cachedMetrics) {
+    cacheSceneMetrics();
+  }
+  const scrollY = window.scrollY;
+  const {
+    vh,
+    transitionStart,
+    transitionLength,
+    planktonStart,
+    planktonLength,
+    seaToSnowStart,
+    seaToSnowLength,
+    sceneBounds
+  } = cachedMetrics;
+  const snowToSea = Math.min(1, Math.max(0, (scrollY - transitionStart) / transitionLength));
+  const bubblesToPlankton = Math.min(1, Math.max(0, (scrollY - planktonStart) / planktonLength));
+  const seaToSnow = 1 - Math.min(1, Math.max(0, (scrollY - seaToSnowStart) / seaToSnowLength));
+  const inReturnToSanta = scrollY >= seaToSnowStart;
   const bubbleProgress = inReturnToSanta ? 0 : snowToSea;
   const planktonProgress = inReturnToSanta ? seaToSnow : bubblesToPlankton;
   particleLayer.setProgress(bubbleProgress);
   particleLayer.setPlanktonProgress(planktonProgress);
   document.documentElement.style.setProperty("--p", `${trigger.progress * 100}%`);
 
-  const viewportCenter = window.innerHeight / 2;
-  const activeScene = mountedSections.find((mounted) => {
-    const bounds = mounted.element.getBoundingClientRect();
-    return bounds.top <= viewportCenter && bounds.bottom >= viewportCenter;
-  });
-  particleLayer.setMeteorActive(
-    skySceneNames.has(activeScene?.element.dataset.scene)
+  const viewportCenter = scrollY + vh / 2;
+  const activeScene = sceneBounds.find(
+    (entry) => entry.top <= viewportCenter && entry.bottom >= viewportCenter
   );
+  particleLayer.setMeteorActive(skySceneNames.has(activeScene?.scene));
 
   if (!reducedMotionQuery.matches && !starHasMetJellyfish) {
-    setStarY(trigger.progress * Math.max(0, window.innerHeight - 128));
+    setStarY(trigger.progress * Math.max(0, vh - 128));
   }
 }
 
@@ -623,7 +644,10 @@ const progressTrigger = ScrollTrigger.create({
   start: 0,
   end: () => ScrollTrigger.maxScroll(window),
   onUpdate: updateScrollDecorations,
-  onRefresh: updateScrollDecorations
+  onRefresh: (trigger) => {
+    cacheSceneMetrics();
+    updateScrollDecorations(trigger);
+  }
 });
 cleanupCallbacks.push(() => progressTrigger.kill());
 

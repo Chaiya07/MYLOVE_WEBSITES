@@ -1,3 +1,5 @@
+import gsap from "gsap";
+
 const clampProgress = (value) => Math.min(1, Math.max(0, value));
 
 export function particleCountForWidth(width) {
@@ -126,7 +128,7 @@ export function createParticleLayer(actorsLayer) {
   const meteors = [];
   let meteorActive = false;
   let nextMeteorAt = 0;
-  let frameId = null;
+  let tickerCallback = null;
   let destroyed = false;
 
   function resize() {
@@ -201,11 +203,11 @@ export function createParticleLayer(actorsLayer) {
     }
   }
 
-  function draw(now = performance.now()) {
+  function draw() {
     if (destroyed || document.hidden) {
-      frameId = null;
       return;
     }
+    const now = performance.now();
 
     const { bubbleMix, planktonMix, verticalDirection } = getDeepParticleMotion(
       progress,
@@ -289,22 +291,27 @@ export function createParticleLayer(actorsLayer) {
 
     drawMeteors(now);
     context.globalAlpha = 1;
-    frameId = window.requestAnimationFrame(draw);
   }
 
   function start() {
-    if (destroyed || document.hidden || frameId !== null) {
+    if (destroyed || document.hidden || tickerCallback) {
       return;
     }
-    frameId = window.requestAnimationFrame(draw);
+    tickerCallback = draw;
+    gsap.ticker.add(tickerCallback);
+  }
+
+  function stop() {
+    if (!tickerCallback) {
+      return;
+    }
+    gsap.ticker.remove(tickerCallback);
+    tickerCallback = null;
   }
 
   function handleVisibilityChange() {
     if (document.hidden) {
-      if (frameId !== null) {
-        window.cancelAnimationFrame(frameId);
-        frameId = null;
-      }
+      stop();
       return;
     }
     start();
@@ -330,10 +337,7 @@ export function createParticleLayer(actorsLayer) {
       return;
     }
     destroyed = true;
-    if (frameId !== null) {
-      window.cancelAnimationFrame(frameId);
-      frameId = null;
-    }
+    stop();
     reducedMotionQuery.removeEventListener?.("change", handleReducedMotionChange);
     document.removeEventListener("visibilitychange", handleVisibilityChange);
     window.removeEventListener("resize", handleResize);
