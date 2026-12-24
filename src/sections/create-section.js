@@ -1,3 +1,57 @@
+function createPolaroid(photo, photoIndex, decorative = false) {
+  const card = document.createElement("figure");
+  card.className = decorative ? "polaroid polaroid--gathered" : "polaroid";
+  card.dataset.photoIndex = String(photoIndex);
+  if (decorative) {
+    card.setAttribute("aria-hidden", "true");
+  }
+
+  const inner = document.createElement("span");
+  inner.className = "polaroid__inner";
+
+  const front = document.createElement("span");
+  front.className = "polaroid__face polaroid__front";
+
+  const tape = document.createElement("span");
+  tape.className = "polaroid__tape";
+  tape.setAttribute("aria-hidden", "true");
+
+  const media = document.createElement("span");
+  media.className = "polaroid__media";
+
+  const placeholder = document.createElement("span");
+  placeholder.className = "polaroid__placeholder";
+  placeholder.setAttribute("aria-hidden", "true");
+
+  const image = document.createElement("img");
+  image.className = "polaroid__image";
+  image.alt = decorative ? "" : photo.alt;
+  image.loading = !decorative && photoIndex === 0 ? "eager" : "lazy";
+  image.decoding = "async";
+  image.addEventListener("load", () => {
+    const frame = image.closest(".polaroid");
+    if (frame && image.naturalWidth && image.naturalHeight) {
+      frame.style.setProperty(
+        "--frame-ratio",
+        String(image.naturalWidth / (image.naturalHeight + 42))
+      );
+    }
+    placeholder.hidden = true;
+    image.classList.add("is-loaded");
+  });
+  image.addEventListener("error", () => {
+    image.hidden = true;
+    placeholder.hidden = false;
+  });
+  image.src = photo.src;
+
+  media.append(placeholder, image);
+  front.append(tape, media);
+  inner.append(front);
+  card.append(inner);
+  return card;
+}
+
 export function createSection(data, index) {
   const section = document.createElement("section");
   section.className = "story-section";
@@ -74,63 +128,27 @@ export function createSection(data, index) {
     const gallery = document.createElement("div");
     gallery.className = "polaroid-gallery";
 
+    for (const [photoIndex, photo] of data.gallery.entries()) {
+      const block = document.createElement("div");
+      block.className = "polaroid-block";
+      block.dataset.photoBlock = String(photoIndex);
+      block.append(createPolaroid(photo, photoIndex));
+      gallery.append(block);
+    }
+
+    const gather = document.createElement("div");
+    gather.className = "polaroid-gather";
+    gather.setAttribute("aria-hidden", "true");
     const glow = document.createElement("span");
     glow.className = "gallery-glow";
     glow.setAttribute("aria-hidden", "true");
-    gallery.append(glow);
-
-    for (const [photoIndex, photo] of data.gallery.entries()) {
-      const card = document.createElement("figure");
-      card.className = "polaroid";
-      card.dataset.photoIndex = String(photoIndex);
-      card.setAttribute("aria-hidden", String(photoIndex !== 0));
-
-      const inner = document.createElement("span");
-      inner.className = "polaroid__inner";
-
-      const front = document.createElement("span");
-      front.className = "polaroid__face polaroid__front";
-
-      const tape = document.createElement("span");
-      tape.className = "polaroid__tape";
-      tape.setAttribute("aria-hidden", "true");
-
-      const media = document.createElement("span");
-      media.className = "polaroid__media";
-
-      const placeholder = document.createElement("span");
-      placeholder.className = "polaroid__placeholder";
-      placeholder.setAttribute("aria-hidden", "true");
-
-      const image = document.createElement("img");
-      image.className = "polaroid__image";
-      image.alt = photo.alt;
-      image.loading = photoIndex === 0 ? "eager" : "lazy";
-      image.decoding = "async";
-      image.addEventListener("load", () => {
-        const frame = image.closest(".polaroid");
-        if (frame && image.naturalWidth && image.naturalHeight) {
-          frame.style.setProperty(
-            "--frame-ratio",
-            String(image.naturalWidth / (image.naturalHeight + 42))
-          );
-        }
-        placeholder.hidden = true;
-        image.classList.add("is-loaded");
-      });
-      image.addEventListener("error", () => {
-        image.hidden = true;
-        placeholder.hidden = false;
-      });
-      image.src = photo.src;
-
-      media.append(placeholder, image);
-      front.append(tape, media);
-      inner.append(front);
-      card.append(inner);
-      gallery.append(card);
-    }
-
+    const gatheredCards = document.createElement("div");
+    gatheredCards.className = "polaroid-gather__cards";
+    data.gallery.forEach((photo, photoIndex) => {
+      gatheredCards.append(createPolaroid(photo, photoIndex, true));
+    });
+    gather.append(glow, gatheredCards);
+    gallery.append(gather);
     content.append(gallery);
   }
 

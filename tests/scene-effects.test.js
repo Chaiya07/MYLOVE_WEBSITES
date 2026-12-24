@@ -29,5 +29,6 @@ test("story effects are selected by scene name and adjacent scenes differ", () =
   for (let index = 1; index < animatedScenes.length; index += 1) {
     assert.notEqual(animatedScenes[index].effect, animatedScenes[index - 1].effect);
   }
+  assert.equal(getSceneEffectKind("แกลเลอรี"), "photo-flow");
   assert.equal(getSceneEffectKind("Scene 7"), null);
 });

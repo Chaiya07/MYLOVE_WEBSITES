@@ -1,6 +1,7 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { content } from "./content.js";
+import { getGalleryPhotoPose } from "./gallery-motion.js";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const sceneMediaQueries = {
@@ -628,99 +629,101 @@ function mountGallery(section, conditions) {
   addCircle(layers[1], 1220, 190, 4, "var(--candle-gold)", 0.72);
   addCircle(layers[2], 1120, 710, 3, "var(--jelly-glow)", 0.62);
   const gallery = section.querySelector(".polaroid-gallery");
-  const cards = Array.from(gallery.querySelectorAll(".polaroid"));
-  const caption = section.querySelector(".gallery-caption");
+  const blocks = Array.from(gallery.querySelectorAll(".polaroid-block"));
+  const cards = blocks.map((block) => block.querySelector(".polaroid"));
+  const gather = gallery.querySelector(".polaroid-gather");
+  const gatheredCards = Array.from(gather.querySelectorAll(".polaroid"));
+  const glow = gather.querySelector(".gallery-glow");
   const clean = withSceneMedia(section, (media) => {
+    cards.forEach((card) => card.setAttribute("aria-hidden", "false"));
     if (media.reducedMotion) {
       gsap.set(cards, { clearProps: "transform,opacity", opacity: 1 });
-      gsap.set(caption, { clearProps: "transform,opacity", opacity: 1 });
+      gsap.set(gatheredCards, {
+        x: (index) => (index - (gatheredCards.length - 1) / 2) * 14,
+        y: 0,
+        rotation: (index) => -9 + index * 6,
+        opacity: 1
+      });
+      gsap.set(glow, { scale: 1, opacity: 0.72 });
       animateDepth(section, layers, media, 0.2);
-      cards.forEach((card) => card.setAttribute("aria-hidden", "false"));
       return;
     }
 
     animateDepth(section, layers, media, 0.2);
-    gsap.set(cards, { opacity: 0 });
-    gsap.set(caption, { opacity: 1 });
-    const timeline = gsap.timeline({
-      scrollTrigger: {
-        trigger: section,
-        start: "top top",
-        end: () =>
-          `+=${window.innerHeight * cards.length * (media.mobile ? 0.82 : 0.76)}`,
-        pin: true,
-        pinSpacing: true,
-        scrub: 1,
-        anticipatePin: 1,
-        invalidateOnRefresh: true,
-        onUpdate: (self) => {
-          const activeIndex = Math.min(
-            cards.length - 1,
-            Math.floor(self.progress * cards.length)
-          );
-          cards.forEach((card, index) => {
-            card.setAttribute("aria-hidden", String(index !== activeIndex));
-          });
+    const cardTweens = blocks.map((block, index) => {
+      const card = cards[index];
+      const pose = getGalleryPhotoPose(index, window.innerWidth);
+      return gsap.fromTo(
+        card,
+        {
+          x: () => getGalleryPhotoPose(index, window.innerWidth).entryX,
+          rotation: pose.entryRotation,
+          opacity: 1
+        },
+        {
+          x: 0,
+          rotation: pose.settledRotation,
+          opacity: 1,
+          ease: "none",
+          scrollTrigger: {
+            trigger: block,
+            start: "top bottom",
+            end: "center center",
+            scrub: 1,
+            invalidateOnRefresh: true
+          }
+        }
+      );
+    });
+    const gatherTween = gsap.fromTo(
+      gatheredCards,
+      {
+        x: (index) => (index % 2 === 0 ? -1 : 1) * window.innerWidth * 0.32,
+        y: 45,
+        rotation: (index) =>
+          (index % 2 === 0 ? -1 : 1) * (20 + index * 2),
+        opacity: 0
+      },
+      {
+        x: (index) => (index - (gatheredCards.length - 1) / 2) * 14,
+        y: 0,
+        rotation: (index) => -9 + index * 6,
+        opacity: 1,
+        ease: "none",
+        scrollTrigger: {
+          trigger: gather,
+          start: "top bottom",
+          end: "center center",
+          scrub: 1,
+          invalidateOnRefresh: true
         }
       }
-    });
-    const offset = () => window.innerWidth * 0.96;
-    cards.forEach((card, index) => {
-      const direction = index % 2 === 0 ? 1 : -1;
-      const start = index;
-      timeline.fromTo(
-        card,
-        {
-          x: () => -direction * offset(),
-          y: 24,
-          rotation: direction * 18,
-          opacity: 0
-        },
-        {
-          x: 0,
-          y: 0,
-          rotation: 0,
-          opacity: 1,
-          duration: 0.28,
-          ease: "none"
-        },
-        start
-      );
-      timeline.to(
-        card,
-        {
-          x: 0,
-          y: 0,
-          rotation: 0,
-          opacity: 1,
-          duration: 0.42,
-          ease: "none"
-        },
-        start + 0.28
-      );
-      timeline.to(
-        card,
-        {
-          x: () => direction * offset(),
-          y: -16,
-          rotation: -direction * 14,
-          opacity: 0,
-          duration: 0.28,
-          ease: "none"
-        },
-        start + 0.7
-      );
-    });
-    const glow = gallery.querySelector(".gallery-glow");
-    timeline.fromTo(
+    );
+    const glowTween = gsap.fromTo(
       glow,
       { scale: 0.62, opacity: 0 },
-      { scale: 1.12, opacity: 0.88, duration: 0.6, ease: "none" },
-      cards.length - 0.6
+      {
+        scale: 1.12,
+        opacity: 0.88,
+        ease: "none",
+        scrollTrigger: {
+          trigger: gather,
+          start: "top bottom",
+          end: "center center",
+          scrub: 1,
+          invalidateOnRefresh: true
+        }
+      }
     );
     return () => {
-      timeline.scrollTrigger?.kill();
-      timeline.kill();
+      cardTweens.forEach((tween) => {
+        tween.scrollTrigger?.kill();
+        tween.kill();
+      });
+      gatherTween.scrollTrigger?.kill();
+      gatherTween.kill();
+      glowTween.scrollTrigger?.kill();
+      glowTween.kill();
     };
   });
   return () => {
@@ -1466,7 +1469,7 @@ const effectsBySceneName = new Map([
   ["คืนของเรา", { kind: "memory-drift", mount: mountMemories }],
   ["วันที่ยาก", { kind: "storm-to-calm", mount: mountStorm }],
   ["สิ่งที่ผมชอบในตัวเธอ", { kind: "jellyfish-lines", mount: mountLikes }],
-  ["แกลเลอรี", { kind: "pinned-gallery", mount: mountGallery }],
+  ["แกลเลอรี", { kind: "photo-flow", mount: mountGallery }],
   ["ซานต้า", { kind: "sleigh-arc", mount: mountSanta }],
   ["เปิดกล่อง", { kind: "pinned-gift", mount: mountGiftOpening }],
   ["มีโช เป็นแฟนกับผมนะ", { kind: "lantern-finale", mount: mountFinale }]

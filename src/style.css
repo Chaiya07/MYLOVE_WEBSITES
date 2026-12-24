@@ -698,32 +698,39 @@ main:focus-visible {
 }
 
 .scene--gallery .section__content {
-  display: grid;
+  display: block;
   width: min(100%, 900px);
-  min-height: calc(100svh - 126px);
-  grid-template-rows: auto minmax(250px, 1fr) auto;
-  align-items: center;
-  justify-items: center;
 }
 
 .scene--gallery .section__heading {
-  grid-row: 1;
-  align-self: end;
+  margin-bottom: 12px;
 }
 
 .polaroid-gallery {
-  grid-row: 2;
-  position: relative;
   display: block;
-  width: min(100%, 560px);
-  height: min(58svh, 590px);
-  min-height: 300px;
-  margin: 12px auto;
-  perspective: 1000px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.polaroid-block,
+.polaroid-gather {
+  position: relative;
+  display: grid;
+  min-height: 85svh;
+  place-items: center;
+}
+
+.polaroid-block {
+  overflow: visible;
+}
+
+.polaroid-gather {
+  isolation: isolate;
 }
 
 .gallery-glow {
   position: absolute;
+  z-index: -1;
   top: 50%;
   left: 50%;
   display: block;
@@ -736,11 +743,10 @@ main:focus-visible {
 }
 
 .polaroid {
-  position: absolute;
-  inset: 0;
-  width: min(80vw, 420px);
+  position: relative;
+  width: min(78vw, 460px);
   height: auto;
-  max-height: min(54svh, 530px);
+  max-height: min(72svh, 720px);
   aspect-ratio: var(--frame-ratio, 0.72);
   margin: auto;
   padding: 12px 12px 18px;
@@ -748,8 +754,22 @@ main:focus-visible {
   border-radius: 4px;
   background: var(--paper);
   box-shadow: 0 14px 34px var(--paper-shadow);
-  transform-style: preserve-3d;
   will-change: transform, opacity;
+}
+
+.polaroid-gather__cards {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.polaroid--gathered {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
 }
 
 .polaroid[aria-hidden="true"] {
@@ -815,10 +835,8 @@ main:focus-visible {
 }
 
 .gallery-caption {
-  grid-row: 3;
-  align-self: start;
   min-height: 2em;
-  margin-top: 8px;
+  margin: 0 auto 8px;
 }
 
 .scene--santa .section__content {
@@ -1543,13 +1561,9 @@ main:focus-visible {
     padding-inline: 48px;
   }
 
-  .polaroid-gallery {
-    height: min(62svh, 640px);
-  }
-
   .polaroid {
-    width: 420px;
-    max-height: min(58svh, 560px);
+    width: min(78vw, 460px);
+    max-height: min(72svh, 720px);
     padding: 16px 16px 24px;
   }
 

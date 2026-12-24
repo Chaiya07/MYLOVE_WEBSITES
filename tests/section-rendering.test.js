@@ -69,12 +69,29 @@ test("gallery images are lazy-loaded and fall back to a soft placeholder", () =>
     const gallery = sectionContent.children.find(
       (element) => element.className === "polaroid-gallery"
     );
-    const card = gallery.children.find((element) => element.className === "polaroid");
-    const cardInner = card.children[0];
+    const blocks = gallery.children.filter(
+      (element) => element.className === "polaroid-block"
+    );
+    const firstBlockCard = blocks[0].children[0];
+    const cardInner = firstBlockCard.children[0];
     const front = cardInner.children[0];
     const media = front.children[1];
     const placeholder = media.children[0];
     const image = media.children[1];
+    const gather = gallery.children.at(-1);
+    const gatheredCards = gather.children[1].children;
+
+    assert.equal(blocks.length, content.sections[5].gallery.length);
+    assert.equal(gatheredCards.length, content.sections[5].gallery.length);
+    assert.ok(
+      gatheredCards.every(
+        (card) => card.className === "polaroid polaroid--gathered"
+      )
+    );
+    assert.equal(
+      gatheredCards[0].children[0].children[0].children[1].children[1].alt,
+      ""
+    );
 
     assert.equal(image.loading, "eager");
     assert.equal(image.src, content.sections[5].gallery[0].src);
