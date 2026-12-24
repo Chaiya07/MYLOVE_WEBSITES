@@ -621,6 +621,21 @@ main:focus-visible {
   will-change: transform, opacity;
 }
 
+.story-christmas-banner {
+  display: inline-block;
+  margin: 0 0 clamp(14px, 2.4svh, 24px);
+  color: #fff6dc;
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 7.6vw, 4.4rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.18;
+  text-shadow:
+    0 2px 14px rgb(242 196 109 / 58%),
+    0 0 28px rgb(255 245 190 / 34%);
+  text-wrap: balance;
+}
+
 .scene--snow .section__content {
   align-self: start;
   width: min(100%, 720px);
@@ -1940,4 +1955,72 @@ html[data-quality="low"] .sunrise-pollen {
 
 .sunrise-pollen__dot {
   opacity: 0.72;
+}
+
+.sunrise-scene--ending {
+  padding: max(84px, 10svh) 20px max(72px, 10svh);
+}
+
+.sunrise-special-frame {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: min(86vw, 440px);
+  margin: clamp(44px, 12svh, 120px) auto 0;
+  will-change: transform, opacity;
+}
+
+.sunrise-special-frame__halo {
+  position: absolute;
+  inset: -26%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 245 165 / 62%) 0%,
+    rgb(255 217 120 / 34%) 42%,
+    rgb(255 217 120 / 0%) 72%
+  );
+  pointer-events: none;
+}
+
+.sunrise-special-frame__card {
+  position: relative;
+  width: 100%;
+  padding: 12px 12px 18px;
+  border: 2px solid rgb(255 248 228 / 92%);
+  border-radius: 22px;
+  background: var(--sunrise-paper);
+  transform: rotate(-1.5deg);
+}
+
+.sunrise-special-frame__badge {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sunrise-sun);
+  color: var(--sunrise-heading);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.sunrise-special-frame__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+@media (max-width: 767px) {
+  .sunrise-special-frame {
+    width: min(84vw, 330px);
+    margin-top: clamp(64px, 14svh, 110px);
+  }
 }

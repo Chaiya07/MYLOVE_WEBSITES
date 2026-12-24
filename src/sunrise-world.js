@@ -536,9 +536,32 @@ export function createSunriseWorld(questionSection, villageArt, reducedMotionQue
 
   const ending = document.createElement("section");
   ending.className = "sunrise-scene sunrise-scene--ending";
-  ending.setAttribute("aria-hidden", "true");
   const endingElements = createEndingArt(isMobile);
-  ending.append(endingElements.art);
+
+  const specialFrame = document.createElement("figure");
+  specialFrame.className = "sunrise-special-frame";
+  const specialHalo = document.createElement("span");
+  specialHalo.className = "sunrise-special-frame__halo";
+  specialHalo.setAttribute("aria-hidden", "true");
+  const specialCard = document.createElement("div");
+  specialCard.className = "sunrise-special-frame__card";
+  const specialImg = document.createElement("img");
+  specialImg.className = "sunrise-special-frame__image";
+  specialImg.src = "/images/special-drawing.jpg";
+  specialImg.alt = "ภาพวาดพิเศษของเรา";
+  specialImg.loading = "lazy";
+  specialImg.decoding = "async";
+  specialImg.addEventListener("error", () => {
+    specialFrame.hidden = true;
+  });
+  const specialBadge = document.createElement("span");
+  specialBadge.className = "sunrise-special-frame__badge";
+  specialBadge.setAttribute("aria-hidden", "true");
+  specialBadge.textContent = "✦";
+  specialCard.append(specialBadge, specialImg);
+  specialFrame.append(specialHalo, specialCard);
+
+  ending.append(endingElements.art, specialFrame);
 
   if (villageArt) {
     villageArt.classList.add("sunrise-world__village");
@@ -597,6 +620,7 @@ export function createSunriseWorld(questionSection, villageArt, reducedMotionQue
       clearProps: "transform,opacity"
     });
     gsap.set(questionContent, { clearProps: "transform,opacity" });
+    gsap.set(specialFrame, { clearProps: "transform,opacity" });
     particleLayer.setSunriseProgress(1);
   }
 
@@ -733,6 +757,12 @@ export function createSunriseWorld(questionSection, villageArt, reducedMotionQue
         { y: -80, opacity: 0.16 },
         { y: 70, opacity: 0.78, duration: 0.3, stagger: 0.04, ease: "none" },
         0.7
+      )
+      .fromTo(
+        specialFrame,
+        { y: 54, scale: 0.92, opacity: 0 },
+        { y: 0, scale: 1, opacity: 1, duration: 0.28, ease: "power2.out" },
+        0.72
       )
       .fromTo(
         gardenElements.seeds,
