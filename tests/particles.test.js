@@ -55,7 +55,7 @@ test("particle density and canvas resolution stay within device limits", () => {
   assert.ok(particleCountForWidth(390) <= 48);
   assert.equal(particleCountForWidth(1280), 64);
   assert.ok(particleCountForWidth(1280) <= 80);
-  assert.equal(canvasPixelRatio(3), 2);
+  assert.equal(canvasPixelRatio(3), 1.5);
   assert.equal(canvasPixelRatio(0), 1);
 });
 

@@ -46,6 +46,9 @@ page.className = "page-shell";
 const worldBackground = document.createElement("div");
 worldBackground.className = "world-background";
 worldBackground.setAttribute("aria-hidden", "true");
+const oceanBackground = document.createElement("div");
+oceanBackground.className = "world-background__ocean";
+worldBackground.append(oceanBackground);
 const actorsLayer = document.createElement("div");
 actorsLayer.className = "actors-layer";
 actorsLayer.setAttribute("aria-hidden", "true");
@@ -602,7 +605,7 @@ function updateScrollDecorations(trigger) {
     particleLayer.setProgress(0);
     particleLayer.setPlanktonProgress(0);
     particleLayer.setMeteorActive(false);
-    document.documentElement.style.setProperty("--p", `${trigger.progress * 100}%`);
+    oceanBackground.style.opacity = "0";
     return;
   }
   if (!cachedMetrics) {
@@ -627,7 +630,7 @@ function updateScrollDecorations(trigger) {
   const planktonProgress = inReturnToSanta ? seaToSnow : bubblesToPlankton;
   particleLayer.setProgress(bubbleProgress);
   particleLayer.setPlanktonProgress(planktonProgress);
-  document.documentElement.style.setProperty("--p", `${trigger.progress * 100}%`);
+  oceanBackground.style.opacity = String(trigger.progress);
 
   const viewportCenter = scrollY + vh / 2;
   const activeScene = sceneBounds.find(

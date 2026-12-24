@@ -7,7 +7,7 @@ export function particleCountForWidth(width) {
 }
 
 export function canvasPixelRatio(devicePixelRatio) {
-  return Math.min(Math.max(devicePixelRatio || 1, 1), 2);
+  return Math.min(Math.max(devicePixelRatio || 1, 1), 1.5);
 }
 
 export function getParticleMotion(progress) {
@@ -118,6 +118,30 @@ export function createParticleLayer(actorsLayer) {
   const petalColor = getComputedStyle(document.documentElement)
     .getPropertyValue("--sunrise-petal")
     .trim();
+
+  function createGlowSprite(color, size = 32) {
+    const sprite = document.createElement("canvas");
+    sprite.width = size;
+    sprite.height = size;
+    const sCtx = sprite.getContext("2d");
+    if (!sCtx) {
+      return null;
+    }
+    const half = size / 2;
+    const grad = sCtx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, color);
+    grad.addColorStop(0.32, color);
+    grad.addColorStop(1, "transparent");
+    sCtx.fillStyle = grad;
+    sCtx.beginPath();
+    sCtx.arc(half, half, half, 0, Math.PI * 2);
+    sCtx.fill();
+    return sprite;
+  }
+
+  const snowSprite = createGlowSprite(snowColor, 16);
+  const planktonWarmSprite = createGlowSprite(meteorColor, 24);
+  const planktonCoolSprite = createGlowSprite(bubbleColor, 24);
   let width = 0;
   let height = 0;
   let progress = 0;
@@ -247,14 +271,27 @@ export function createParticleLayer(actorsLayer) {
       }
 
       if (appearance.snowAlpha > 0.005 || appearance.bubbleAlpha > 0.005) {
-        context.beginPath();
-        context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
         if (appearance.snowAlpha > 0.005) {
-          context.fillStyle = snowColor;
           context.globalAlpha = particle.opacity * appearance.snowAlpha;
-          context.fill();
+          if (snowSprite) {
+            const drawSize = radius * 2.8;
+            context.drawImage(
+              snowSprite,
+              particle.x - drawSize / 2,
+              particle.y - drawSize / 2,
+              drawSize,
+              drawSize
+            );
+          } else {
+            context.beginPath();
+            context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
+            context.fillStyle = snowColor;
+            context.fill();
+          }
         }
         if (appearance.bubbleAlpha > 0.005) {
+          context.beginPath();
+          context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
           context.strokeStyle = bubbleColor;
           context.lineWidth = 1;
           context.globalAlpha = appearance.bubbleAlpha * 0.8;
@@ -264,16 +301,23 @@ export function createParticleLayer(actorsLayer) {
 
       if (appearance.planktonAlpha > 0.005) {
         const pulse = 0.62 + 0.38 * Math.sin(now * 0.0024 + particle.phase);
-        const planktonColor = particle.planktonWarm ? meteorColor : bubbleColor;
-        context.fillStyle = planktonColor;
-        context.beginPath();
-        context.arc(particle.x, particle.y, radius * 3.1, 0, Math.PI * 2);
-        context.globalAlpha = appearance.planktonAlpha * pulse * 0.2;
-        context.fill();
-        context.beginPath();
-        context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
-        context.globalAlpha = appearance.planktonAlpha * pulse * 0.92;
-        context.fill();
+        const sprite = particle.planktonWarm ? planktonWarmSprite : planktonCoolSprite;
+        context.globalAlpha = appearance.planktonAlpha * pulse * 0.9;
+        if (sprite) {
+          const drawSize = radius * 6.2;
+          context.drawImage(
+            sprite,
+            particle.x - drawSize / 2,
+            particle.y - drawSize / 2,
+            drawSize,
+            drawSize
+          );
+        } else {
+          context.fillStyle = particle.planktonWarm ? meteorColor : bubbleColor;
+          context.beginPath();
+          context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
+          context.fill();
+        }
       }
 
       if (appearance.petalAlpha > 0.005) {

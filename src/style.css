@@ -69,22 +69,6 @@
   --sunrise-lens-soft: rgb(255 217 120 / 92%);
   --sunrise-lens-clear: rgb(255 217 120 / 0%);
   --ease-color: cubic-bezier(0.2, 0.65, 0.3, 1);
-  --p: 0%;
-  --world-top: color-mix(
-    in srgb,
-    var(--night-sky) calc(100% - var(--p)),
-    var(--ocean-light) var(--p)
-  );
-  --world-middle: color-mix(
-    in srgb,
-    var(--aurora-teal) calc(100% - var(--p)),
-    var(--ocean-mid) var(--p)
-  );
-  --world-bottom: color-mix(
-    in srgb,
-    var(--deep-sea) calc(100% - var(--p)),
-    var(--ocean-near) var(--p)
-  );
   --font-heading: "Mali", sans-serif;
   --font-body: "Mali", sans-serif;
   font-family: var(--font-body);
@@ -157,13 +141,30 @@ main:focus-visible {
   inset: 0;
   overflow: hidden;
   background-color: var(--deep-sea);
-  background: linear-gradient(
+  background-image: linear-gradient(
     180deg,
-    var(--world-top),
-    var(--world-middle) 56%,
-    var(--world-bottom)
+    var(--night-sky),
+    var(--aurora-teal) 56%,
+    var(--deep-sea)
   );
   pointer-events: none;
+}
+
+.world-background__ocean {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    180deg,
+    var(--ocean-light),
+    var(--ocean-mid) 56%,
+    var(--ocean-near)
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page-shell.is-sunrise .world-background__ocean {
+  opacity: 0;
 }
 
 .page-shell.is-sunrise .world-background {
@@ -374,7 +375,7 @@ main:focus-visible {
 }
 
 .sunrise-ending-star {
-  filter: drop-shadow(2px 3px 5px var(--gold-shadow));
+  opacity: 0.96;
 }
 
 .transition-light {
@@ -984,8 +985,6 @@ main:focus-visible {
   z-index: 2;
   width: 74px;
   height: 68px;
-  filter: drop-shadow(2px 4px 4px var(--envelope-shadow));
-  will-change: transform, opacity;
 }
 
 .scene--gift {
@@ -1262,7 +1261,6 @@ main:focus-visible {
   right: 14%;
   width: 86px;
   height: 112px;
-  filter: drop-shadow(2px 8px 13px var(--gold-shadow));
 }
 
 .memory-object {
@@ -1272,7 +1270,6 @@ main:focus-visible {
   height: auto;
   overflow: visible;
   opacity: 0;
-  filter: drop-shadow(2px 7px 10px var(--envelope-shadow));
   will-change: transform, opacity;
 }
 
@@ -1373,7 +1370,6 @@ main:focus-visible {
   height: 40px;
   overflow: visible;
   fill: var(--candle-gold);
-  filter: drop-shadow(2px 3px 6px var(--star-shadow));
   pointer-events: none;
   will-change: transform;
 }
