@@ -418,6 +418,11 @@ export function createParticleLayer(actorsLayer) {
     setSunriseProgress(value) {
       sunriseProgress = clampProgress(value);
     },
+    setLowQuality(enabled) {
+      if (enabled && particles.length > 24) {
+        particles = particles.slice(0, Math.max(18, Math.floor(particles.length * 0.55)));
+      }
+    },
     destroy
   };
 }

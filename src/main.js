@@ -4,6 +4,7 @@ import Lenis from "lenis";
 import { startOptionalPlayback } from "./audio-playback.js";
 import { content } from "./content.js";
 import { createParticleLayer } from "./particles.js";
+import { createAdaptiveQuality, getInitialQuality } from "./adaptive-quality.js";
 import { animateStoryScenes } from "./scene-effects.js";
 import { mountSection as mountSection1 } from "./sections/section-01.js";
 import { mountSection as mountSection2 } from "./sections/section-02.js";
@@ -479,6 +480,33 @@ beginButton.focus();
 const cleanupCallbacks = mountedSections.map((mounted) => mounted.cleanup);
 const particleLayer = createParticleLayer(actorsLayer);
 cleanupCallbacks.push(() => particleLayer.destroy());
+
+const isTouchDevice =
+  window.matchMedia("(pointer: coarse)").matches ||
+  (navigator.maxTouchPoints ?? 0) > 0;
+const initialQuality = getInitialQuality({
+  isTouch: isTouchDevice,
+  hardwareConcurrency: navigator.hardwareConcurrency || 8
+});
+document.documentElement.dataset.quality = initialQuality;
+
+const qualityMonitor = createAdaptiveQuality({
+  initialQuality,
+  onStepDown(nextQuality) {
+    document.documentElement.dataset.quality = nextQuality;
+    particleLayer.setLowQuality?.(true);
+  }
+});
+if (initialQuality === "low") {
+  particleLayer.setLowQuality?.(true);
+}
+const qualityTick = (_time, deltaMs) => {
+  if (!document.hidden) {
+    qualityMonitor.recordFrame(deltaMs);
+  }
+};
+gsap.ticker.add(qualityTick);
+cleanupCallbacks.push(() => gsap.ticker.remove(qualityTick));
 const storyEffects = animateStoryScenes(
   mountedSections.map((mounted) => mounted.element),
   reducedMotionQuery,

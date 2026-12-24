@@ -1645,6 +1645,12 @@ main:focus-visible {
   }
 }
 
+html[data-quality="low"] .ocean-caustics,
+html[data-quality="low"] .ocean-bubble-column,
+html[data-quality="low"] .sunrise-pollen {
+  display: none;
+}
+
 .ocean-layer {
   position: absolute;
   inset: 0;
