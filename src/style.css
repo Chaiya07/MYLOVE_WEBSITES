@@ -586,6 +586,12 @@ main:focus-visible {
   pointer-events: none;
 }
 
+.story-section[data-offscreen="true"] .scene-art,
+.story-section[data-offscreen="true"] .ocean-layer,
+.sunrise-scene[data-offscreen="true"] .sunrise-art {
+  visibility: hidden;
+}
+
 .scene-art {
   position: absolute;
   z-index: 0;

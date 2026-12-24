@@ -651,6 +651,43 @@ const progressTrigger = ScrollTrigger.create({
 });
 cleanupCallbacks.push(() => progressTrigger.kill());
 
+let sceneObserver = null;
+if ("IntersectionObserver" in window) {
+  sceneObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        entry.target.dataset.offscreen = entry.isIntersecting ? "false" : "true";
+      }
+    },
+    { rootMargin: "18% 0px 18% 0px" }
+  );
+  for (const mounted of mountedSections) {
+    mounted.element.dataset.offscreen = "true";
+    sceneObserver.observe(mounted.element);
+  }
+  if (sunriseWorldController?.element) {
+    for (const child of sunriseWorldController.element.children) {
+      sceneObserver.observe(child);
+    }
+  }
+  cleanupCallbacks.push(() => {
+    sceneObserver?.disconnect();
+    sceneObserver = null;
+  });
+}
+
+function handleTabVisibility() {
+  if (document.hidden) {
+    gsap.globalTimeline.pause();
+  } else {
+    gsap.globalTimeline.resume();
+  }
+}
+document.addEventListener("visibilitychange", handleTabVisibility);
+cleanupCallbacks.push(() => {
+  document.removeEventListener("visibilitychange", handleTabVisibility);
+});
+
 let lenis = null;
 let lenisTick = null;
 
