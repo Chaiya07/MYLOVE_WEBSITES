@@ -247,9 +247,17 @@ function activateSunriseWorld() {
   resetScrollPosition();
   for (const trigger of ScrollTrigger.getAll()) {
     if (trigger !== progressTrigger) {
-      trigger.disable(false);
+      trigger.kill(false);
     }
   }
+  if (sceneObserver) {
+    for (const mounted of mountedSections) {
+      if (story.contains(mounted.element)) {
+        sceneObserver.unobserve(mounted.element);
+      }
+    }
+  }
+  cachedMetrics = null;
   sunriseWorldController.activate();
   ScrollTrigger.refresh();
 }
@@ -770,6 +778,36 @@ function resetScrollPosition() {
 window.addEventListener("pageshow", resetScrollPosition, { once: true });
 cleanupCallbacks.push(() => {
   window.removeEventListener("pageshow", resetScrollPosition);
+});
+
+ScrollTrigger.config({ ignoreMobileResize: true });
+
+let lastViewportWidth = window.innerWidth;
+function handleWidthResize() {
+  if (window.innerWidth !== lastViewportWidth) {
+    lastViewportWidth = window.innerWidth;
+    cachedMetrics = null;
+    ScrollTrigger.refresh();
+  }
+}
+window.addEventListener("resize", handleWidthResize, { passive: true });
+cleanupCallbacks.push(() => {
+  window.removeEventListener("resize", handleWidthResize);
+});
+
+let refreshedAfterLoad = false;
+function refreshOnceAfterAssets() {
+  if (refreshedAfterLoad || cleanedUp) {
+    return;
+  }
+  refreshedAfterLoad = true;
+  cachedMetrics = null;
+  ScrollTrigger.refresh();
+}
+window.addEventListener("load", refreshOnceAfterAssets, { once: true });
+document.fonts?.ready.then(refreshOnceAfterAssets);
+cleanupCallbacks.push(() => {
+  window.removeEventListener("load", refreshOnceAfterAssets);
 });
 
 ScrollTrigger.refresh();
