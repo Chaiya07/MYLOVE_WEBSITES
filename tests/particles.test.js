@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   canvasPixelRatio,
   createSnowflake,
+  getDeepParticleAppearance,
+  getDeepParticleMotion,
   getParticleAppearance,
   getParticleMotion,
   particleCountForWidth
@@ -82,4 +84,32 @@ test("snowflakes have three depth sizes and drift sideways", () => {
 
 test("snowflake depth rejects unsupported layers", () => {
   assert.throws(() => createSnowflake(3), RangeError);
+});
+
+test("deep particle motion and appearance blend snow -> bubbles -> plankton -> snow", () => {
+  assert.deepEqual(getDeepParticleAppearance(0, 0, 0), {
+    snowAlpha: 1,
+    bubbleAlpha: 0,
+    planktonAlpha: 0,
+    petalAlpha: 0
+  });
+  assert.deepEqual(getDeepParticleAppearance(1, 0, 0), {
+    snowAlpha: 0,
+    bubbleAlpha: 1,
+    planktonAlpha: 0,
+    petalAlpha: 0
+  });
+  assert.deepEqual(getDeepParticleAppearance(1, 0, 1), {
+    snowAlpha: 0,
+    bubbleAlpha: 0,
+    planktonAlpha: 1,
+    petalAlpha: 0
+  });
+  assert.deepEqual(getDeepParticleAppearance(0, 0, 0.5), {
+    snowAlpha: 0.5,
+    bubbleAlpha: 0,
+    planktonAlpha: 0.5,
+    petalAlpha: 0
+  });
+  assert.ok(Math.abs(getDeepParticleMotion(1, 1).verticalDirection) < 0.2);
 });

@@ -1600,6 +1600,14 @@ main:focus-visible {
   }
 
   .scene-art__layer,
+  .ocean-fish,
+  .ocean-whale,
+  .ocean-turtle,
+  .ocean-school,
+  .ocean-caustic,
+  .ocean-seaweed,
+  .ocean-bubble,
+  .ocean-surface,
   .polaroid,
   .memory-object,
   .travelling-star,
@@ -1616,5 +1624,176 @@ main:focus-visible {
 
   .christmas-light {
     opacity: 1;
+  }
+}
+
+.ocean-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+}
+
+.ocean-surface {
+  position: absolute;
+  top: 0;
+  left: -4%;
+  width: 108%;
+  height: clamp(68px, 11svh, 118px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ocean-caustics {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ocean-caustic {
+  position: absolute;
+  width: clamp(140px, 24vw, 320px);
+  height: clamp(32px, 6svh, 58px);
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--jelly-glow) 38%, transparent),
+    transparent 72%
+  );
+  opacity: 0.12;
+  will-change: transform, opacity;
+}
+
+.ocean-fish {
+  position: absolute;
+  left: 50%;
+  margin-left: -48px;
+  color: var(--jelly-glow);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ocean-fish--near {
+  width: clamp(78px, 9vw, 116px);
+  opacity: 0.62;
+}
+
+.ocean-fish--mid {
+  width: clamp(56px, 6.5vw, 84px);
+  opacity: 0.44;
+  color: var(--paper);
+}
+
+.ocean-fish--far {
+  width: clamp(36px, 4.2vw, 54px);
+  opacity: 0.28;
+}
+
+.ocean-fish--angelfish {
+  color: var(--candle-gold);
+}
+
+.ocean-whale {
+  position: absolute;
+  left: 50%;
+  width: clamp(220px, 34vw, 440px);
+  margin-left: -170px;
+  color: var(--ocean-near);
+  opacity: 0.68;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ocean-turtle {
+  position: absolute;
+  left: 50%;
+  width: clamp(104px, 13vw, 168px);
+  margin-left: -72px;
+  color: var(--ocean-light);
+  opacity: 0.72;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ocean-school {
+  position: absolute;
+  left: 50%;
+  width: clamp(130px, 18vw, 240px);
+  margin-left: -95px;
+  color: var(--jelly-glow);
+  opacity: 0.48;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ocean-coral {
+  position: absolute;
+  bottom: -6px;
+  width: clamp(170px, 28vw, 340px);
+  pointer-events: none;
+}
+
+.ocean-coral--left {
+  left: -12px;
+}
+
+.ocean-coral--right {
+  right: -12px;
+}
+
+.ocean-seaweed {
+  position: absolute;
+  bottom: -8px;
+  width: clamp(22px, 3.2vw, 38px);
+  height: clamp(110px, 20svh, 210px);
+  color: color-mix(in srgb, var(--ocean-light) 78%, var(--pine-mid));
+  opacity: 0.62;
+  transform-origin: bottom center;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ocean-bubble-column {
+  position: absolute;
+  bottom: 0;
+  width: 24px;
+  height: 44%;
+  pointer-events: none;
+}
+
+.ocean-bubble {
+  position: absolute;
+  bottom: 0;
+  border-radius: 50%;
+  border: 1px solid var(--bubble-color);
+  will-change: transform, opacity;
+}
+
+@media (max-width: 767px) {
+  .ocean-whale {
+    margin-left: -110px;
+  }
+
+  .ocean-turtle {
+    margin-left: -52px;
+  }
+
+  .ocean-coral {
+    opacity: 0.75;
   }
 }

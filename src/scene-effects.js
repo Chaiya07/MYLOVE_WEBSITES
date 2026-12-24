@@ -2,6 +2,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { content } from "./content.js";
 import { getGalleryPhotoPose } from "./gallery-motion.js";
+import { mountOceanLayer } from "./ocean-world.js";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const sceneMediaQueries = {
@@ -325,8 +326,12 @@ function mountDive(section, conditions) {
       );
     });
   }
+  const cleanOcean = mountOceanLayer(section, "dive", conditions);
   animateDepth(section, layers, conditions, 1.5);
-  return () => art.remove();
+  return () => {
+    cleanOcean();
+    art.remove();
+  };
 }
 
 function createMemoryObject(kind) {
@@ -388,10 +393,11 @@ function mountMemories(section, conditions) {
   const objects = ["book", "film", "gamepad", "brush"].map(createMemoryObject);
   art.append(...objects);
   const cleans = withSceneMedia(section, (media) => {
+    const cleanOcean = mountOceanLayer(section, "memories", media);
     animateTextLines(section, media);
     if (media.reducedMotion) {
       gsap.set(objects, { opacity: 1 });
-      return;
+      return cleanOcean;
     }
     const sides = media.mobile ? [86, -86, 68, -68] : [180, -180, 150, -150];
     objects.forEach((object, index) => {
@@ -431,6 +437,7 @@ function mountMemories(section, conditions) {
       );
     });
     animateDepth(section, layers, media, 0.75);
+    return cleanOcean;
   });
   return () => {
     cleans();
@@ -470,9 +477,10 @@ function mountStorm(section, conditions) {
   art.append(lantern);
   animateTextLines(section, conditions);
   const clean = withSceneMedia(section, (media) => {
+    const cleanOcean = mountOceanLayer(section, "storm", media);
     if (media.reducedMotion) {
       gsap.set(lantern, { opacity: 1 });
-      return;
+      return cleanOcean;
     }
     const waves = Array.from(art.querySelectorAll(".storm-wave"));
     waves.forEach((wave, index) => {
@@ -507,6 +515,7 @@ function mountStorm(section, conditions) {
       }
     );
     animateDepth(section, layers, media, 1.25);
+    return cleanOcean;
   });
   return () => {
     clean();
@@ -568,10 +577,11 @@ function mountLikes(section) {
     item.prepend(jellyfish);
   }
   const clean = withSceneMedia(section, (conditions) => {
+    const cleanOcean = mountOceanLayer(section, "likes", conditions);
     animateDepth(section, layers, conditions, 0.55);
     if (conditions.reducedMotion) {
       gsap.set(items, { opacity: 1 });
-      return;
+      return cleanOcean;
     }
     items.forEach((item, index) => {
       const sign = index % 2 === 0 ? -1 : 1;
@@ -608,6 +618,7 @@ function mountLikes(section) {
         }
       );
     });
+    return cleanOcean;
   });
   return () => {
     clean();

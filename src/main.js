@@ -550,6 +550,12 @@ const diveSection = mountedSections.find(
 if (!diveSection) {
   throw new Error('Cannot find the "ดำลงทะเล" scene for the particle transition.');
 }
+const likesSection = mountedSections.find(
+  (mounted) => mounted.element.dataset.scene === "สิ่งที่ผมชอบในตัวเธอ"
+)?.element;
+if (!likesSection) {
+  throw new Error('Cannot find the "สิ่งที่ผมชอบในตัวเธอ" scene for the plankton transition.');
+}
 const santaSection = mountedSections.find(
   (mounted) => mounted.element.dataset.scene === "ซานต้า"
 )?.element;
@@ -566,6 +572,7 @@ const skySceneNames = new Set([
 function updateScrollDecorations(trigger) {
   if (sunriseActive) {
     particleLayer.setProgress(0);
+    particleLayer.setPlanktonProgress(0);
     particleLayer.setMeteorActive(false);
     document.documentElement.style.setProperty("--p", `${trigger.progress * 100}%`);
     return;
@@ -577,15 +584,25 @@ function updateScrollDecorations(trigger) {
     1,
     Math.max(0, (window.scrollY - transitionStart) / transitionLength)
   );
+  const deepStart = likesSection.getBoundingClientRect().top + window.scrollY;
+  const planktonStart = deepStart - window.innerHeight * 0.35;
+  const planktonLength = Math.max(window.innerHeight * 0.85, 1);
+  const bubblesToPlankton = Math.min(
+    1,
+    Math.max(0, (window.scrollY - planktonStart) / planktonLength)
+  );
   const santaStart = santaSection.getBoundingClientRect().top + window.scrollY;
-  const seaToSnowStart = santaStart - window.innerHeight * 0.18;
+  const seaToSnowStart = santaStart - window.innerHeight * 0.25;
   const seaToSnowLength = Math.max(window.innerHeight * 0.82, 1);
   const seaToSnow = 1 - Math.min(
     1,
     Math.max(0, (window.scrollY - seaToSnowStart) / seaToSnowLength)
   );
-  const bubbleProgress = window.scrollY < seaToSnowStart ? snowToSea : seaToSnow;
+  const inReturnToSanta = window.scrollY >= seaToSnowStart;
+  const bubbleProgress = inReturnToSanta ? 0 : snowToSea;
+  const planktonProgress = inReturnToSanta ? seaToSnow : bubblesToPlankton;
   particleLayer.setProgress(bubbleProgress);
+  particleLayer.setPlanktonProgress(planktonProgress);
   document.documentElement.style.setProperty("--p", `${trigger.progress * 100}%`);
 
   const viewportCenter = window.innerHeight / 2;

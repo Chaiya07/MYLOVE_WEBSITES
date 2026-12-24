@@ -26,6 +26,34 @@ export function getParticleAppearance(bubbleProgress, petalProgress) {
   };
 }
 
+export function getDeepParticleMotion(bubbleProgress, planktonProgress = 0) {
+  const bubbleMix = clampProgress(bubbleProgress);
+  const planktonMix = clampProgress(planktonProgress);
+  return {
+    bubbleMix,
+    planktonMix,
+    verticalDirection: Math.cos(bubbleMix * Math.PI) * (1 - planktonMix * 0.88)
+  };
+}
+
+export function getDeepParticleAppearance(
+  bubbleProgress,
+  petalProgress,
+  planktonProgress = 0
+) {
+  const bubbleMix = clampProgress(bubbleProgress);
+  const petalMix = clampProgress(petalProgress);
+  const planktonMix = clampProgress(planktonProgress);
+  const nightMix = 1 - petalMix;
+  const nonPlankton = 1 - planktonMix;
+  return {
+    snowAlpha: (1 - bubbleMix) * nonPlankton * nightMix,
+    bubbleAlpha: bubbleMix * nonPlankton * nightMix,
+    planktonAlpha: planktonMix * nightMix,
+    petalAlpha: petalMix
+  };
+}
+
 const snowDepths = [
   { radius: [1, 1.5], speed: [0.3, 0.55], maxDrift: 0.18, sway: 0.12, opacity: 0.44 },
   { radius: [2.5, 3], speed: [0.55, 0.85], maxDrift: 0.32, sway: 0.2, opacity: 0.68 },
@@ -53,6 +81,7 @@ export function createParticleLayer(actorsLayer) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     return {
       setProgress() {},
+      setPlanktonProgress() {},
       setMeteorActive() {},
       setSuction() {},
       setSunriseProgress() {},
@@ -90,6 +119,7 @@ export function createParticleLayer(actorsLayer) {
   let width = 0;
   let height = 0;
   let progress = 0;
+  let planktonProgress = 0;
   let sunriseProgress = 0;
   let suctionPoint = null;
   let particles = [];
@@ -111,13 +141,15 @@ export function createParticleLayer(actorsLayer) {
 
     const count = particleCountForWidth(width);
     if (particles.length !== count) {
-      particles = Array.from({ length: count }, () => {
+      particles = Array.from({ length: count }, (_, index) => {
         const depth = Math.floor(Math.random() * snowDepths.length);
         return {
           ...createSnowflake(depth),
           x: Math.random() * width,
           y: Math.random() * height,
-          bubbleRadius: 2.5 + Math.random() * 2.5
+          bubbleRadius: 2.5 + Math.random() * 2.5,
+          planktonRadius: 0.8 + Math.random() * 1.1,
+          planktonWarm: index % 5 === 0
         };
       });
     } else if (previousWidth > 0 && previousHeight > 0) {
@@ -175,14 +207,23 @@ export function createParticleLayer(actorsLayer) {
       return;
     }
 
-    const { bubbleMix, verticalDirection } = getParticleMotion(progress);
-    const appearance = getParticleAppearance(bubbleMix, sunriseProgress);
+    const { bubbleMix, planktonMix, verticalDirection } = getDeepParticleMotion(
+      progress,
+      planktonProgress
+    );
+    const appearance = getDeepParticleAppearance(
+      bubbleMix,
+      sunriseProgress,
+      planktonMix
+    );
     context.clearRect(0, 0, width, height);
 
     for (const particle of particles) {
-      const radius =
+      const baseRadius =
         particle.snowRadius +
         (particle.bubbleRadius - particle.snowRadius) * bubbleMix;
+      const radius =
+        baseRadius + (particle.planktonRadius - baseRadius) * planktonMix;
       particle.y += particle.speed * verticalDirection;
       particle.x +=
         particle.horizontalDrift +
@@ -203,19 +244,37 @@ export function createParticleLayer(actorsLayer) {
         particle.x = width + radius;
       }
 
-      context.beginPath();
-      context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
-      context.fillStyle = snowColor;
-      context.globalAlpha = particle.opacity * appearance.snowAlpha;
-      context.fill();
-
-      if (appearance.bubbleAlpha > 0) {
-        context.strokeStyle = bubbleColor;
-        context.lineWidth = 1;
-        context.globalAlpha = appearance.bubbleAlpha * 0.8;
-        context.stroke();
+      if (appearance.snowAlpha > 0.005 || appearance.bubbleAlpha > 0.005) {
+        context.beginPath();
+        context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
+        if (appearance.snowAlpha > 0.005) {
+          context.fillStyle = snowColor;
+          context.globalAlpha = particle.opacity * appearance.snowAlpha;
+          context.fill();
+        }
+        if (appearance.bubbleAlpha > 0.005) {
+          context.strokeStyle = bubbleColor;
+          context.lineWidth = 1;
+          context.globalAlpha = appearance.bubbleAlpha * 0.8;
+          context.stroke();
+        }
       }
-      if (appearance.petalAlpha > 0) {
+
+      if (appearance.planktonAlpha > 0.005) {
+        const pulse = 0.62 + 0.38 * Math.sin(now * 0.0024 + particle.phase);
+        const planktonColor = particle.planktonWarm ? meteorColor : bubbleColor;
+        context.fillStyle = planktonColor;
+        context.beginPath();
+        context.arc(particle.x, particle.y, radius * 3.1, 0, Math.PI * 2);
+        context.globalAlpha = appearance.planktonAlpha * pulse * 0.2;
+        context.fill();
+        context.beginPath();
+        context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
+        context.globalAlpha = appearance.planktonAlpha * pulse * 0.92;
+        context.fill();
+      }
+
+      if (appearance.petalAlpha > 0.005) {
         context.save();
         context.translate(particle.x, particle.y);
         context.rotate(now * 0.001 + particle.phase);
@@ -287,6 +346,9 @@ export function createParticleLayer(actorsLayer) {
   return {
     setProgress(value) {
       progress = clampProgress(value);
+    },
+    setPlanktonProgress(value) {
+      planktonProgress = clampProgress(value);
     },
     setMeteorActive(value) {
       if (meteorActive === Boolean(value)) {
